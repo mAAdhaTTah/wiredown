@@ -36,11 +36,19 @@ jobs:
 
   # Opens flows in real Obsidian with the Excalidraw and wiredown plugins;
   # test:obsidian builds the wiredown plugin first.
+  # Obsidian and the Excalidraw plugin are cached, keyed on the file that pins
+  # their versions, so most runs download nothing from GitHub releases.
   obsidian:
     runs-on: ubuntu-latest
+    env:
+      WIREDOWN_OBSIDIAN_CACHE: ${{ github.workspace }}/.cache/wiredown-obsidian
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
+        with:
+          path: .cache/wiredown-obsidian
+          key: obsidian-${{ hashFiles('packages/excalidraw/tests/obsidian/obsidian.ts') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:obsidian
 

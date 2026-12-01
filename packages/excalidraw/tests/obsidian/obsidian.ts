@@ -6,8 +6,17 @@
 // plugin locks up the window while drawing an embed that resolves to a
 // Markdown file, so no screenshots.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,13 +26,27 @@ const PLUGIN_ID = "obsidian-excalidraw-plugin";
 const WIREDOWN = new URL("../../../obsidian/dist/", import.meta.url);
 const WIREDOWN_FILES = ["main.js", "manifest.json", "styles.css"];
 
-const cache = join(tmpdir(), "wiredown-obsidian");
+// CI sets WIREDOWN_OBSIDIAN_CACHE to a folder it keeps between runs.
+const cache = process.env.WIREDOWN_OBSIDIAN_CACHE ?? join(tmpdir(), "wiredown-obsidian");
 
+// GitHub release downloads fail now and then (HTTP 5xx, or a nonstandard 618),
+// so retry. Both test files download into the same cache at once; writing to a
+// temporary file and renaming it keeps either from reading a partial file.
 async function download(url: string, file: string): Promise<void> {
   if (existsSync(file)) return;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`download ${url}: HTTP ${res.status}`);
-  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`download ${url}: HTTP ${res.status}`);
+      const tmp = `${file}.${randomUUID()}.tmp`;
+      writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
+      renameSync(tmp, file);
+      return;
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    }
+  }
 }
 
 /** Downloads Obsidian once per version; returns its executable. */
