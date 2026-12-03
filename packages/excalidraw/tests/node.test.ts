@@ -37,7 +37,7 @@ describe("Node SVG export", () => {
     expect(svg).toContain(`height="${screen.height}"`);
     expect(svg).toContain("Team settings");
     expect(svg).toContain("anna@example.com");
-    expect(svg).toMatch(/@font-face[\s\S]*font-family:\s*Excalifont/);
+    expect(svg).toMatch(/@font-face[\s\S]*font-family:\s*"?Excalifont"?;/);
     expect(svg).toContain("data:font/woff2;base64,");
   });
 
