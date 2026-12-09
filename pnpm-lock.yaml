@@ -219,8 +219,8 @@ importers:
   packages/cli:
     dependencies:
       '@excalidraw/utils':
-        specifier: 0.1.9
-        version: 0.1.9
+        specifier: 0.1.10
+        version: 0.1.10
       '@resvg/resvg-js':
         specifier: ^2.6.2
         version: 2.6.2
@@ -288,8 +288,8 @@ importers:
         version: 1.5.0
     devDependencies:
       '@excalidraw/utils':
-        specifier: 0.1.9
-        version: 0.1.9
+        specifier: 0.1.10
+        version: 0.1.10
       '@resvg/resvg-js':
         specifier: ^2.6.2
         version: 2.6.2
@@ -480,8 +480,8 @@ packages:
     resolution: {integrity: sha512-nULYsQxkWHnbmHvcs+efMkJ4/9TtvNyFeLyHdeGxW0zHs6P+jYVqcRff9A6Vq9w9JXeDRnRh2VKvTtS19GW2qA==}
     engines: {node: '>=10'}
 
-  '@excalidraw/utils@0.1.9':
-    resolution: {integrity: sha512-5MFrSS3+Pf5p2hhmM7CBQ0a1kp8hfjT78WCdaxxV6v+elOTe/JMBFLE+cfoFMWZxx24KR2rIsjn/22fagT+2RA==}
+  '@excalidraw/utils@0.1.10':
+    resolution: {integrity: sha512-EzIUjvLrb6mL015+ilvj2pNmt8/jC7b2uAyIrPHRWg6UKRkorSRwKfGeUP/DMRnZt4sbeRruJ+lJCF9E2mXjCA==}
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -2718,7 +2718,7 @@ snapshots:
 
   '@excalidraw/random-username@1.1.0': {}
 
-  '@excalidraw/utils@0.1.9':
+  '@excalidraw/utils@0.1.10':
     dependencies:
       '@braintree/sanitize-url': 6.0.2
       '@excalidraw/laser-pointer': 1.3.1
@@ -2728,7 +2728,6 @@ snapshots:
       png-chunk-text: 1.0.0
       png-chunks-encode: 1.0.0
       png-chunks-extract: 1.0.0
-      roughjs: 4.6.4
 
   '@floating-ui/core@1.8.0':
     dependencies:
