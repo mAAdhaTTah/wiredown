@@ -1,3 +1,4 @@
+import { rowCells } from "./components/grid";
 import { parseCheck } from "./components/shared";
 import { nearest, parse, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
@@ -88,24 +89,23 @@ function check(tree: SpecNode, errors: ParseError[], variant: boolean): void {
 
 // ---------- grid rows ----------
 const MARKS = /^[>*\s]*/;
-const split = (row: string, pipe: boolean) =>
-  (pipe ? row.replace(/^\|/, "").replace(/\|$/, "").split("|") : row.split(",")).map((c) =>
-    c.trim(),
-  );
-/** A row's key: its first cell that is not a checkbox. */
-function rowKey(row: string, pipe: boolean): string {
-  const cells = split(row.replace(MARKS, ""), pipe);
-  return cells.find((c) => c && !parseCheck(c)) ?? "";
-}
 
 /** Applies a rows: patch to a grid; `lines` are the block's, to name each patch row's line. */
 function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: string[]): void {
   const rows = [grid.text, ...grid.body].filter(Boolean);
   const pipe = [...rows, ...op.body].some((r) => r.includes("|"));
   const sep = pipe ? " | " : ", ";
+  // as in the grid, a leading | is a border only if the header starts with one
+  const border = (rows[0] ?? op.body[0] ?? "").replace(MARKS, "").startsWith("|");
+  const split = (row: string) => rowCells(row.replace(MARKS, ""), pipe, border);
+  /** A row as text, with its border if the grid has them. */
+  const join = (marks: string, cells: string[]) =>
+    marks + (border ? (marks ? " | " : "| ") : "") + cells.join(sep);
+  /** A row's key: its first cell that is not a checkbox. */
+  const rowKey = (row: string) => split(row).find((c) => c && !parseCheck(c)) ?? "";
   // the header sets the width; a grid with no rows yet takes any
-  const columns = rows.length ? split(rows[0].replace(MARKS, ""), pipe).length : Infinity;
-  const keys = () => rows.slice(1).map((r) => rowKey(r, pipe));
+  const columns = rows.length ? split(rows[0]).length : Infinity;
+  const keys = () => rows.slice(1).map((r) => rowKey(r));
   /** The row with this key: -1 if none, null if several (an error: which is meant?). */
   const find = (key: string, line: number) => {
     const hits = keys().flatMap((k, ri) => (k === key ? [ri + 1] : []));
@@ -150,7 +150,7 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
       return;
     }
     const marks = (MARKS.exec(patch) ?? [""])[0].replace(/\s/g, "");
-    let cells = split(patch.replace(MARKS, ""), pipe);
+    let cells = split(patch);
     const key = cells.find((c) => c && c !== "=" && !parseCheck(c)) ?? "";
     const at = find(key, line);
     if (at === null || twice(key, line)) return;
@@ -158,7 +158,7 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
     // row it changes or, for a row it adds, of the last row
     const like = rows[at > 0 ? at : rows.length - 1];
     let implied = "";
-    if (like && parseCheck(split(like.replace(MARKS, ""), pipe)[0])) {
+    if (like && parseCheck(split(like)[0])) {
       if (cells[0] !== "=" && !parseCheck(cells[0])) {
         cells = [at > 0 ? "=" : "[ ]", ...cells];
         implied = " with its checkbox";
@@ -179,15 +179,15 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
         });
         return;
       }
-      rows.push(marks + cells.join(sep));
+      rows.push(join(marks, cells));
       changed.set(key, line);
       return;
     }
-    const base = split(rows[at].replace(MARKS, ""), pipe);
+    const base = split(rows[at]);
     const merged = base.map((cell, ci) =>
       ci >= cells.length || cells[ci] === "=" ? cell : cells[ci],
     );
-    rows[at] = marks + merged.concat(cells.slice(base.length)).join(sep);
+    rows[at] = join(marks, merged.concat(cells.slice(base.length)));
     changed.set(key, line);
   });
   grid.text = rows[0] ?? "";

@@ -48,14 +48,24 @@ function wrapCell(ctx: DrawContext, cell: Cell, inner: number): Label[] {
 }
 
 /**
+ * A row's cells. A leading | is a markdown table's border when `border`
+ * is set; otherwise it follows an empty first cell.
+ */
+export function rowCells(row: string, pipe: boolean, border: boolean): string[] {
+  let s = row.trim();
+  if (pipe) s = (border ? s.replace(/^\|/, "") : s).replace(/\|$/, "");
+  return (pipe ? s.split("|") : s.split(",")).map((t) => t.trim());
+}
+
+/**
  * A grid's lines split into cells, without markdown |---| lines. Cells
  * split on | if any line has one, else on commas; `index` is the row's
- * position in `lines`.
+ * position in `lines`. Rows have a | border if the header starts with one.
  */
 export function gridRows(lines: string[]) {
   const rows = lines.map((r, index) => ({ r, index })).filter(({ r }) => !/^\|?\s*:?-{2,}/.test(r)); // drop markdown |---| lines
   const usePipe = rows.some(({ r }) => r.includes("|"));
-  return rows.map(({ r, index }) => {
+  const marked = rows.map(({ r, index }) => {
     let s = r.trim();
     let selected = false,
       hi = false;
@@ -68,10 +78,10 @@ export function gridRows(lines: string[]) {
       selected = true;
       s = s.slice(1).trim();
     }
-    if (usePipe) s = s.replace(/^\|/, "").replace(/\|$/, "");
-    const cells = (usePipe ? s.split("|") : s.split(",")).map((t) => t.trim());
-    return { index, selected, hi, cells };
+    return { index, selected, hi, s };
   });
+  const border = !!marked[0]?.s.startsWith("|");
+  return marked.map(({ s, ...row }) => ({ ...row, cells: rowCells(s, usePipe, border) }));
 }
 
 export const grid: Component = (ctx, node, x, y, slot) => {

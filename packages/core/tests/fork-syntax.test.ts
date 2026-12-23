@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gridRows } from "../src/components/grid";
 import { layout } from "../src/layout";
 import { parse } from "../src/parse";
 import { DEFAULT_THEME, FONT_SIZE } from "../src/theme";
@@ -64,6 +65,43 @@ describe("highlight", () => {
     expect(ops.some((o) => o.kind === "rect" && o.fill === DEFAULT_THEME.colors.selected)).toBe(
       true,
     );
+  });
+});
+
+describe("grid cells", () => {
+  const rows = (source: string) => {
+    const grid = parse(source).tree.children[0];
+    return gridRows([grid.text, ...grid.body].filter(Boolean));
+  };
+  const cells = (source: string) => rows(source).map((r) => r.cells);
+
+  it("keeps an empty first cell written as a leading |", () => {
+    expect(cells("grid\nNode | Card | Kept\nCheck › Turn › ?\n | Ks | Bet 50%")).toEqual([
+      ["Node", "Card", "Kept"],
+      ["Check › Turn › ?"],
+      ["", "Ks", "Bet 50%"],
+    ]);
+    // also when the row ends with a |
+    expect(cells("grid\nNode | Card | Kept\n| Ks |")[1]).toEqual(["", "Ks"]);
+  });
+
+  it("keeps the empty first cell of a marked row", () => {
+    const source = "grid\nNode | Card | Kept\n> | Ks | Bet 50%\n* | Qs | Check";
+    expect(rows(source).slice(1)).toMatchObject([
+      { hi: true, selected: false, cells: ["", "Ks", "Bet 50%"] },
+      { hi: false, selected: true, cells: ["", "Qs", "Check"] },
+    ]);
+    expect(outlines(source)).toHaveLength(1);
+  });
+
+  it("reads a leading | as a border when the header has one", () => {
+    const table = "grid\n| Name | Qty | Done |\n|------|----:|:----:|\n";
+    expect(cells(table + "| Bolt | 12 | [x] |\n> | Nut | 7 | [ ] |\n| | 3 | [ ] |")).toEqual([
+      ["Name", "Qty", "Done"],
+      ["Bolt", "12", "[x]"],
+      ["Nut", "7", "[ ]"],
+      ["", "3", "[ ]"],
+    ]);
   });
 });
 
