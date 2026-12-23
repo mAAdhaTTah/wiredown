@@ -346,14 +346,17 @@ for the font metrics and export path.
   decompresses them to TrueType with `woff2-encoder`, and hands them to
   resvg as font files in a temporary directory. Export with fonts (the
   default) for PNGs: without them text falls back to a system font.
-  A text element with a character Excalifont lacks is drawn entirely in a
-  system font that has it, not just that character, so it is wider than
-  laid out; if no font has it, resvg draws an empty box. Its look depends on
-  the machine (`check` warns about these characters). Excalidraw draws images as a `<use>`
-  of a `<symbol>`; resvg sizes those wrongly and draws no text inside
-  nested SVG images, so `svgToPng` inlines into its symbol each SVG image
-  whose data URL is in `inline`, the set `renderFlowSvg` returns for the
-  screens it generated. The SVG output itself is unchanged.
+  resvg would draw a whole text element in a system font when Excalifont
+  lacks one of its characters, so `svgToPng` first splits such an element
+  into one per run of characters Excalifont has or lacks, each placed by
+  core's metrics. Only that character is then drawn in a system font that
+  has it, or as an empty box if none does: its look depends on the machine,
+  and it can be wider than the space laid out for it and touch the text
+  after it (`check` warns about these characters). Excalidraw draws images
+  as a `<use>` of a `<symbol>`; resvg sizes those wrongly and draws no text
+  inside nested SVG images, so `svgToPng` inlines into its symbol each SVG
+  image whose data URL is in `inline`, the set `renderFlowSvg` returns for
+  the screens it generated. The SVG output itself is unchanged.
 
   An SVG image can make resvg read local files (through an image, an
   `feImage`, a pattern), so for PNG output pass `raster: true` to
