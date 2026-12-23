@@ -203,6 +203,9 @@ importers:
       rolldown-plugin-dts:
         specifier: ^0.30.0
         version: 0.30.4(rolldown@1.3.4)(typescript@6.0.3)
+      sampo:
+        specifier: 0.28.0
+        version: 0.28.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -400,6 +403,36 @@ packages:
 
   '@braintree/sanitize-url@7.1.2':
     resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
+
+  '@bruits/sampo-darwin-arm64@0.28.0':
+    resolution: {integrity: sha512-QkA9HPYvVuGYsLxYryijfM1c9w1uvz+qTx0AJIzce2Zj7fb9mT6Ltl+6fDWm8VoUAXiiPpLYVsppdot/GIRFTw==}
+    cpu: [arm64]
+    os: [darwin]
+    hasBin: true
+
+  '@bruits/sampo-darwin-x64@0.28.0':
+    resolution: {integrity: sha512-FUwBVTvGsrdIIURW0KDjE+7Gkxb8IdXKZ9boNlIAdqu8f7W1u8M9NE9OWpR+TxYLelDPazZXAkPsFyeM6VS1ow==}
+    cpu: [x64]
+    os: [darwin]
+    hasBin: true
+
+  '@bruits/sampo-linux-arm64@0.28.0':
+    resolution: {integrity: sha512-n7qH+TFv1r6jyCpyD4TFGvSuoXaQyKHPK2l1MewSR98y4pDwahDebd1NDW065WeAhlBpjvW3lQWPkfOkFTsc0g==}
+    cpu: [arm64]
+    os: [linux]
+    hasBin: true
+
+  '@bruits/sampo-linux-x64@0.28.0':
+    resolution: {integrity: sha512-hW2UrZtA7eViVe5z12acQJtGGdqM0XbRQGmeC8csn73hlFrqZAeb3VhXWJv6FMkeJtkSW6Bb5TZHdIXANPwUYA==}
+    cpu: [x64]
+    os: [linux]
+    hasBin: true
+
+  '@bruits/sampo-win32-x64@0.28.0':
+    resolution: {integrity: sha512-E/l1l/sx2WPFfIvovsWVEAjO+JRBtt+yPl+kl1hlX3QRsJ361B+asJNe2gcIJDN4RoYLZ+GBwUjxlgSeSESx1g==}
+    cpu: [x64]
+    os: [win32]
+    hasBin: true
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -1584,6 +1617,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -2212,6 +2246,11 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
+  sampo@0.28.0:
+    resolution: {integrity: sha512-2oEkLD61a0nPS9uCO5l+YbSm+qjUz3Yp4s3jPE5erD7KjUpUgkS7nRB56ext0qgtVlIErqmxT852ALQlTcN2+A==}
+    engines: {node: '>=22'}
+    hasBin: true
+
   sass@1.51.0:
     resolution: {integrity: sha512-haGdpTgywJTvHC2b91GSq+clTKGbtkkZmVAb82jZQN/wTy6qs8DdFm2lhEQbEwrY0QDRgSQ3xDurqM977C3noA==}
     engines: {node: '>=12.0.0'}
@@ -2592,6 +2631,21 @@ snapshots:
   '@braintree/sanitize-url@6.0.2': {}
 
   '@braintree/sanitize-url@7.1.2': {}
+
+  '@bruits/sampo-darwin-arm64@0.28.0':
+    optional: true
+
+  '@bruits/sampo-darwin-x64@0.28.0':
+    optional: true
+
+  '@bruits/sampo-linux-arm64@0.28.0':
+    optional: true
+
+  '@bruits/sampo-linux-x64@0.28.0':
+    optional: true
+
+  '@bruits/sampo-win32-x64@0.28.0':
+    optional: true
 
   '@cacheable/memory@2.2.0':
     dependencies:
@@ -4323,6 +4377,14 @@ snapshots:
   rw@1.3.3: {}
 
   safer-buffer@2.1.2: {}
+
+  sampo@0.28.0:
+    optionalDependencies:
+      '@bruits/sampo-darwin-arm64': 0.28.0
+      '@bruits/sampo-darwin-x64': 0.28.0
+      '@bruits/sampo-linux-arm64': 0.28.0
+      '@bruits/sampo-linux-x64': 0.28.0
+      '@bruits/sampo-win32-x64': 0.28.0
 
   sass@1.51.0:
     dependencies:

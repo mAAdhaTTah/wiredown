@@ -1,5 +1,6 @@
 // dist/main.js: one CommonJS file, as Obsidian loads plugins, with Obsidian's
 // own API left to require("obsidian"); manifest.json and styles.css beside it.
+// The manifest's version is package.json's, which the release tooling bumps.
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 
@@ -18,8 +19,20 @@ export default defineConfig({
         {
           name: "install-files",
           generateBundle() {
-            for (const fileName of ["manifest.json", "styles.css"])
-              this.emitFile({ type: "asset", fileName, source: readFileSync(fileName) });
+            const { version } = JSON.parse(readFileSync("package.json", "utf8")) as {
+              version: string;
+            };
+            const manifest = { ...JSON.parse(readFileSync("manifest.json", "utf8")), version };
+            this.emitFile({
+              type: "asset",
+              fileName: "manifest.json",
+              source: JSON.stringify(manifest, null, 2) + "\n",
+            });
+            this.emitFile({
+              type: "asset",
+              fileName: "styles.css",
+              source: readFileSync("styles.css"),
+            });
           },
         },
       ],

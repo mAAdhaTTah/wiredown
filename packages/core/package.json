@@ -1,8 +1,17 @@
 {
   "name": "@wiredown/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Wiredown's parser, variant resolution, layout and text metrics: text wireframes turned into positioned draw operations, with no DOM.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mAAdhaTTah/wiredown",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/mAAdhaTTah/wiredown/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/mAAdhaTTah/wiredown/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -23,5 +32,8 @@
     "@excalidraw/excalidraw": "^0.18.1",
     "@types/node": "^26.6.6",
     "playwright-core": "^1.65.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,7 +1,7 @@
 # Wiredown v1: design
 
-Status: draft, 2026-11-16. Owner: mAAdhaTTah. To be built locally first, in a
-private GitHub repo.
+Status: draft, 2026-11-16. Owner: mAAdhaTTah. Built locally first, in a
+private GitHub repo; public since, see "Distribution".
 
 Wiredown is a toolkit for low-fidelity UX wireframes written as text,
 rendered as hand-drawn Excalidraw sketches, and composed into user-flow
@@ -205,14 +205,21 @@ property of the flow step, not the screen.
 - **Layout in a repo:** `screens.md` and `flows/` together, for example next
   to the PRD or spec they illustrate.
 
-## Distribution while private
+## Distribution
 
-- Repo: private on GitHub, single maintainer to start.
-- Packages: a private npm registry (GitHub Packages, or a self-hosted
-  registry). Anything that installs them needs a read token.
-- Obsidian: BRAT from the private repo (unverified that BRAT supports private
-  repos with a token) or manual install of `main.js`, `manifest.json`,
-  `styles.css`. The community directory needs a public repo, so it waits.
+Decided 2026-12-23 (issue #50), replacing the plan for a private repo and a
+private registry.
+
+- Repo: public on GitHub, single maintainer.
+- Packages: `@wiredown/core`, `@wiredown/excalidraw` and `@wiredown/cli` on
+  public npm, with one shared version that the Obsidian plugin also carries,
+  starting at 0.1.0. `@wiredown/gitea` is not published: whoever deploys it
+  builds it from a pinned commit. `@wiredown/evals` is never published.
+- Releases: Sampo changesets, a release pull request, and npm trusted
+  publishing from GitHub Actions (see `RELEASING.md`).
+- Obsidian: `main.js`, `manifest.json` and `styles.css` attached, with build
+  attestations, to a GitHub release on the plain version tag, for manual
+  install or BRAT (BRAT is untested). The community directory waits.
 - Licence: MIT. Keep Sketchdown's licence and credit (fork of
   `magnushaggren/sketchdown` at `e790382`). Consider telling its maintainer
   and offering generic fixes upstream.
@@ -225,6 +232,11 @@ Wiredown; fence, CLI and Obsidian id `wiredown`; packages `@wiredown/core`,
 plugin by that name or id; `wiredown.dev`, `.app`, `.io`, `.org` show no
 registration; `wiredown.com` is an unrelated site; trademarks not checked.
 Unrelated GitHub repos named WireDown exist (network tools, a wellness site).
+Checked again 2026-12-23: the unscoped npm package `wiredown` was taken on
+2026-11-25 by an unrelated project with a `wiredown` bin
+(`manup-dev/wiredown`); the `@wiredown` scope, the GitHub org and the
+Obsidian id were still free. Wiredown keeps its name and publishes under the
+scope only, so the CLI is run as `npx @wiredown/cli`.
 Neighbours in this niche: wiremd, wiremark, Wireloom, Wireframy. Runner-up
 name: Framedown.
 

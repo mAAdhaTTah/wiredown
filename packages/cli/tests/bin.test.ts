@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -9,7 +10,10 @@ const bin = fileURLToPath(new URL("../bin/wiredown.js", import.meta.url));
 
 describe("wiredown bin", () => {
   it("prints the version", () => {
-    expect(execFileSync(bin, ["--version"], { encoding: "utf8" })).toBe("0.0.0\n");
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string;
+    };
+    expect(execFileSync(bin, ["--version"], { encoding: "utf8" })).toBe(`${pkg.version}\n`);
   });
 
   it("runs check --json and sets the exit code", async () => {

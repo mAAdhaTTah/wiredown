@@ -16,6 +16,13 @@ Packages are listed below. `@wiredown/gitea` is tested on a real Gitea
 | `@wiredown/obsidian`   | Obsidian code-block processor                                               |
 | `@wiredown/gitea`      | Script that renders blocks and flows on Gitea's pages                       |
 
+`@wiredown/core`, `@wiredown/excalidraw` and `@wiredown/cli` are on npm; run
+the CLI with `npx @wiredown/cli` (the unscoped npm package `wiredown` is an
+unrelated project). The Obsidian plugin's files are attached to each
+[GitHub release](https://github.com/mAAdhaTTah/wiredown/releases). All four
+share one version. `@wiredown/gitea` is not published: build it from a
+checkout.
+
 ## Development
 
 Install the pinned tools with mise, then run:
@@ -53,6 +60,27 @@ installed by copying it into `$GITEA_CUSTOM`.
 The design and syntax proposal live in `docs/prds/initial-implementation/`.
 [packages/evals](packages/evals/README.md) holds a manual eval of how well a
 model writes screens from the skill's reference (`pnpm eval`; never run in CI).
+
+## Releasing
+
+Releases are managed with [Sampo](https://github.com/bruits/sampo). A change
+that affects `@wiredown/core`, `@wiredown/excalidraw`, `@wiredown/cli` or the
+Obsidian plugin needs a changeset:
+
+```sh
+pnpm sampo add
+```
+
+This writes a Markdown file to `.sampo/changesets/` naming the affected
+packages, the bump (patch, minor or major) and a description for the
+changelog. Commit it with the change. The four packages are always released
+together with the same version, so naming one is enough.
+
+When changesets reach `main`, a workflow opens (and keeps updating) a release
+pull request that bumps the versions and writes each package's
+`CHANGELOG.md`. Merging it publishes the npm packages through trusted
+publishing and creates a GitHub release with the Obsidian plugin's files.
+Maintainers: see [RELEASING.md](RELEASING.md).
 
 ## Credit
 

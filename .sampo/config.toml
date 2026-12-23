@@ -1,0 +1,28 @@
+version = 1
+
+[git]
+tag_format = "{package_name}@{version}"
+# The Obsidian plugin goes out in the GitHub release that release.yml creates
+# on the plain version tag, so Sampo tags only what it publishes to npm.
+tag_unpublished = false
+
+[github]
+repository = "mAAdhaTTah/wiredown"
+
+[changelog]
+show_commit_hash = true
+show_acknowledgments = true
+# Thank outside contributors, not the owner or bots.
+exclude_acknowledgments = ["mAAdhaTTah", "mAAdclanKKer", "renovate[bot]"]
+
+[packages]
+# Never released: evals is a manual tool, and the Gitea bundle is built from a
+# pinned commit by whoever deploys it.
+ignore = ["npm/@wiredown/evals", "npm/@wiredown/gitea"]
+# One version for the npm packages and the Obsidian plugin.
+fixed = [[
+  "npm/@wiredown/core",
+  "npm/@wiredown/excalidraw",
+  "npm/@wiredown/cli",
+  "npm/@wiredown/obsidian",
+]]
