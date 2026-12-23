@@ -24,5 +24,11 @@ export { ICON_NAMES } from "./icons";
 export { EXCALIFONT_FAMILY, layoutScreen } from "./screen";
 export type { LayoutScreenOptions } from "./screen";
 export { checkScreens, parseScreens } from "./screens";
-export type { CheckScreensResult, CheckedScreen, Screen, ScreenDiagnostic } from "./screens";
+export type {
+  CheckScreensOptions,
+  CheckScreensResult,
+  CheckedScreen,
+  Screen,
+  ScreenDiagnostic,
+} from "./screens";
 export type { DrawOp, ParseError, ParseResult, SpecNode, Theme } from "./types";

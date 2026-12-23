@@ -23,6 +23,43 @@ describe("check", () => {
     expect(result.stdout).toContain(`${file}: 1 screen, 1 error, 0 warnings`);
   });
 
+  it("names file lines inside a message too", async () => {
+    const source = [
+      "# Team",
+      "",
+      "```wiredown",
+      "grid #people",
+      "Name | Role",
+      "Maja | Owner",
+      "```",
+      "^team",
+      "",
+      "```wiredown",
+      "extends: team",
+      "rows: people",
+      "  Maja | Admin",
+      "  // again",
+      "  Maja | Member",
+      "```",
+      "^wide",
+      "",
+      "```wiredown",
+      "box #same",
+      "  button: Invite #same",
+      "```",
+      "^twice",
+    ].join("\n");
+    const dir = await fixture({ "screens.md": source });
+    const file = join(dir, "screens.md");
+    const result = await check([file]);
+    expect(result.stdout).toContain(
+      `${file}:15: ^wide: error: rows: "Maja" is changed twice; first on line 13\n`,
+    );
+    expect(result.stdout).toContain(
+      `${file}:21: ^twice: error: the id "same" is used twice; first used on line 20\n`,
+    );
+  });
+
   it("passes with warnings only", async () => {
     const dir = await fixture({ "screens.md": "```wiredown\ntext: {warnng}\n```\n" });
     const file = join(dir, "screens.md");

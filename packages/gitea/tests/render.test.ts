@@ -101,6 +101,19 @@ it("resolves variants against the page's Markdown file, with file lines", async 
   ]);
 });
 
+it("keeps every line within its block when the page has no file", () => {
+  const all = blocks(
+    ["box #same\n  button: Invite #same\ngrid #g\nName | Role\nMaja | Owner", "base"],
+    ["extends: base\nrows: g\n  Maja | Admin\n  Maja | Member", "variant"],
+  );
+  const [first, second] = resolveBlocks(all, undefined);
+  expect(first!.errors).toEqual(['line 2: the id "same" is used twice; first used on line 1']);
+  expect(second!.errors).toEqual([
+    'line 1: in "base", line 2: the id "same" is used twice; first used on line 1',
+    'line 4: rows: "Maja" is changed twice; first on line 3',
+  ]);
+});
+
 it("falls back to the page's blocks when a block is not in the file", async () => {
   serve({ "http://localhost:3000/raw/a.md": fence("text: other", "base") });
   const all = blocks([base, "base"], [variant, "variant"]);

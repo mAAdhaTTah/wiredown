@@ -85,8 +85,20 @@ export function parseScreens(markdown: string): Screen[] {
   return screens;
 }
 
+export interface CheckScreensOptions {
+  /**
+   * Keep a line named inside a block's message within its block, for a host
+   * that reports block lines; such a line is a file line by default, as each
+   * diagnostic's own `line` always is.
+   */
+  blockLines?: boolean;
+}
+
 /** Check all blocks, resolving variants against the first valid occurrence of each id. */
-export function checkScreens(markdown: string): CheckScreensResult {
+export function checkScreens(
+  markdown: string,
+  options: CheckScreensOptions = {},
+): CheckScreensResult {
   const { screens, errors, idLines } = scan(markdown);
   const warnings: ScreenDiagnostic[] = [];
   const byId = new Map<string, Screen>();
@@ -107,12 +119,15 @@ export function checkScreens(markdown: string): CheckScreensResult {
       } else byId.set(id, screen);
     }
   });
+  /** What to add to a block's line for the line a message names. */
+  const at = (screen: Screen) => (options.blockLines ? 0 : screen.line - 1);
   const checked = screens.map((screen) => {
     const result = check(screen.source, {
       lookup: (id) => byId.get(id)?.source,
       known: () => [...byId.keys()],
-      // a base's lines are file lines too
-      lineOf: (id, line) => byId.get(id)!.line + line - 1,
+      // the lines a message names are file lines too: a base's, and the block's own
+      lineOf: (id, line) => line + at(byId.get(id)!),
+      ownLine: (line) => line + at(screen),
     });
     const map = (diagnostic: { line: number; message: string }): ScreenDiagnostic => ({
       line: screen.line + diagnostic.line - 1,

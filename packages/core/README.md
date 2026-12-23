@@ -49,8 +49,10 @@ The root export is the whole public API.
   block and, when its first line is `extends: <id>`, applies it to the
   screen `lookup(id)` returns. Use `resolve` rather than `parse` for any
   block that may be a variant; its options are a `ResolveOptions`, with
-  `lookup` a `Lookup`, and an optional `lineOf` that maps a base screen's
-  lines for its errors. `extendsId(source)` reads that id;
+  `lookup` a `Lookup`, an optional `lineOf` that maps a base screen's
+  lines for its errors, and an optional `ownLine` that maps the block's own
+  lines where a message names one ("first on line 3"). An error's `line`
+  stays a line of the block. `extendsId(source)` reads that id;
   `serialize(tree)` turns a tree back into spec text.
 - **Screen layout** (`screen`, `layout`): `layoutScreen(tree, options)`
   lays a tree out at origin `0,0` in Excalifont (`EXCALIFONT`, font family
@@ -79,7 +81,11 @@ The root export is the whole public API.
   block, resolving variants against the first block with each id, and
   returns a `CheckScreensResult`: the `CheckedScreen`s (each with its
   tree), and `errors` and `warnings` as `ScreenDiagnostic`s with file
-  lines.
+  lines. A line named inside a message is a file line too; with
+  `{ blockLines: true }` (a `CheckScreensOptions`) it stays a line of its
+  block, for a host that reports block lines. The exception is
+  `duplicate block id …; first used on line N`: it names another block's
+  `^id` line, so N is a line of the document either way.
 - **Types** (`types`): `SpecNode`, `ParseResult`, `ParseError`, `DrawOp`
   and `Theme`.
 

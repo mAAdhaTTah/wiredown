@@ -1,6 +1,6 @@
 import { bordered, rowCells, rowMarks, SEPARATOR } from "./components/grid";
 import { parseCheck } from "./components/shared";
-import { nearest, parse, parseOptions } from "./parse";
+import { nearest, parseAt, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
 
 // A variant block draws another screen with a few changes:
@@ -27,6 +27,8 @@ export interface ResolveOptions {
   known?: () => string[];
   /** The line to name for a line of the screen with this id; its block line by default. */
   lineOf?: (id: string, line: number) => number;
+  /** The same for a line of the block itself, where a message names one. */
+  ownLine?: (line: number) => number;
 }
 
 /** A block id: letters, digits and hyphens, as after "^" in a screens document. */
@@ -88,8 +90,17 @@ function check(tree: SpecNode, errors: ParseError[], variant: boolean): void {
 }
 
 // ---------- grid rows ----------
-/** Applies a rows: patch to a grid; `lines` are the block's, to name each patch row's line. */
-function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: string[]): void {
+/**
+ * Applies a rows: patch to a grid; `lines` are the block's, to name each patch
+ * row's line, and `own` gives the line to name in a message for one of them.
+ */
+function patchRows(
+  grid: SpecNode,
+  op: SpecNode,
+  errors: ParseError[],
+  lines: string[],
+  own: (line: number) => number,
+): void {
   const rows = [grid.text, ...grid.body].filter(Boolean);
   const pipe = [...rows, ...op.body].some((r) => r.includes("|"));
   const sep = pipe ? " | " : ", ";
@@ -134,7 +145,10 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
   const twice = (key: string, line: number) => {
     const first = changed.get(key);
     if (first !== undefined) {
-      errors.push({ line, message: `rows: "${key}" is changed twice; first on line ${first}` });
+      errors.push({
+        line,
+        message: `rows: "${key}" is changed twice; first on line ${own(first)}`,
+      });
     }
     return first !== undefined;
   };
@@ -211,8 +225,14 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
 }
 
 // ---------- resolution ----------
-function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseResult {
-  const { tree, errors } = parse(source);
+/** `own` gives the line to name in a message for a line of this block. */
+function resolveAt(
+  source: string,
+  o: ResolveOptions,
+  chain: string[],
+  own: (line: number) => number,
+): ParseResult {
+  const { tree, errors } = parseAt(source, own);
   const baseId = extendsId(source);
   if (!baseId) {
     check(tree, errors, false);
@@ -243,10 +263,10 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
             : ""),
     );
   }
-  const base = resolveAt(baseSource, o, [...chain, baseId]);
+  const baseLine = (n: number) => o.lineOf?.(baseId, n) ?? n;
+  const base = resolveAt(baseSource, o, [...chain, baseId], baseLine);
   for (const e of base.errors) {
-    const at = o.lineOf?.(baseId, e.line) ?? e.line;
-    errors.push({ line, message: `in "${baseId}", line ${at}: ${e.message}` });
+    errors.push({ line, message: `in "${baseId}", line ${baseLine(e.line)}: ${e.message}` });
   }
   const out = base.tree;
   check(tree, errors, true);
@@ -331,7 +351,7 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
             line: at,
             message: `rows: "${op.text}" is a ${hit.node.type}, not a grid`,
           });
-        } else patchRows(hit.node, op, errors, source.replace(/\r/g, "").split("\n"));
+        } else patchRows(hit.node, op, errors, source.replace(/\r/g, "").split("\n"), own);
         break;
       }
       case "replace": {
@@ -367,7 +387,7 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
 
 /** Parses a block and, if it is a variant, applies it to the screen it extends. */
 export function resolve(source: string, options: ResolveOptions = {}): ParseResult {
-  return resolveAt(source, options, []);
+  return resolveAt(source, options, [], options.ownLine ?? ((line) => line));
 }
 
 // ---------- back to text ----------
