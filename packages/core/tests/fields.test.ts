@@ -147,3 +147,24 @@ describe("headings", () => {
     expect(draw("row: (w=400)\n  h1: Users (fill)\n  button: {close}").size.w).toBe(400);
   });
 });
+
+describe("commas in items", () => {
+  const drawn = (source: string) => texts(draw(source).ops).map((t) => t.text);
+
+  it.each([
+    "dropdown: *1 · Check › ? (IP, flop)",
+    "field: Step | dropdown: *1 · Check › ? (IP, flop)",
+    "field: Step | dropdown: *1 · Check › ? \\(IP, flop)",
+  ])("do not split inside brackets: %s", (source) => {
+    expect(drawn(source)).toContain("1 · Check › ? (IP, flop)");
+  });
+
+  it("still separate dropdown items", () => {
+    expect(drawn("dropdown: Sweden, Norway*")).toEqual(["Norway"]);
+  });
+
+  it("separate items around a bracketed comma", () => {
+    expect(drawn("buttons: No (a, b), Yes")).toEqual(["No (a, b)", "Yes"]);
+    expect(drawn("tabs: One (a, b), Two")).toEqual(["One (a, b)", "Two"]);
+  });
+});

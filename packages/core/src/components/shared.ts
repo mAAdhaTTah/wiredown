@@ -7,8 +7,9 @@ export function contentLines(node: SpecNode): string[] {
   return [node.text, ...node.body].filter(Boolean);
 }
 
+/** Splits on `|`, or else on commas outside parentheses: "A (b, c), D" is two items. */
 export function splitItems(s: string, allowComma = true): string[] {
-  return (s.includes("|") || !allowComma ? s.split("|") : s.split(","))
+  return (s.includes("|") || !allowComma ? s.split("|") : s.split(/,(?![^()]*\))/))
     .map((t) => t.trim())
     .filter((t) => t.length);
 }
