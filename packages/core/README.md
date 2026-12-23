@@ -6,10 +6,10 @@ operations, measuring text with Excalifont's bundled advance widths.
 
 ## Use
 
-The package is private to this workspace. Depend on it with
-`"@wiredown/core": "workspace:*"` and import from the package root; it has
-no other entry points. Build it first (`pnpm build`): outside the
-workspace's type-checking, imports resolve to `dist/`.
+Install it with `npm install @wiredown/core` and import from the package
+root; it has no other entry points. Inside this workspace, depend on it with
+`"@wiredown/core": "workspace:*"` and build it first (`pnpm build`): outside
+the workspace's type-checking, imports resolve to `dist/`.
 
 ```ts
 import { formatError, layoutScreen, resolve } from "@wiredown/core";
