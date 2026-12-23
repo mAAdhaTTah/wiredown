@@ -57,7 +57,8 @@ export function rowCells(row: string, pipe: boolean, border: boolean): string[] 
   return (pipe ? s.split("|") : s.split(",")).map((t) => t.trim());
 }
 
-const SEPARATOR = /^\|?\s*:?-{2,}/; // a markdown |---| line
+/** A markdown |---| line, which is not a row. */
+export const SEPARATOR = /^\|?\s*:?-{2,}/;
 
 /**
  * A row without its marks: ">" for the row the user is acting on, "*" for

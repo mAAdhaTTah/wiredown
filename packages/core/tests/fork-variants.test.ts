@@ -383,6 +383,98 @@ describe("rows", () => {
     expect(r.tree.children[0].body).toEqual([" | Anna | Admin", " | Erik | Admin"]);
   });
 
+  describe("a patch that leaves out the checkbox starts at the next column", () => {
+    const styles: [string, string[], [string, string[][]][]][] = [
+      [
+        "commas",
+        ["[ ], Country, Name, Role", "[x], , Anna, Member"],
+        [
+          [", Anna, Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["> , Anna, Admin", [[">", "[x]", "", "Anna", "Admin"]]],
+          ["=, , Anna, Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["[ ], , Anna, Admin", [["[ ]", "", "Anna", "Admin"]]],
+          [
+            ", Erik, Admin",
+            [
+              ["[x]", "", "Anna", "Member"],
+              ["[ ]", "", "Erik", "Admin"],
+            ],
+          ],
+          // a row as wide as the grid leaves nothing out: its first cell is empty
+          [", , Anna, Admin", [["", "", "Anna", "Admin"]]],
+        ],
+      ],
+      [
+        "a markdown table",
+        ["| [ ] | Country | Name | Role |", "|---|---|---|---|", "| [x] | | Anna | Member |"],
+        [
+          ["| | Anna | Admin |", [["[x]", "", "Anna", "Admin"]]],
+          ["> | | Anna | Admin |", [[">", "[x]", "", "Anna", "Admin"]]],
+          ["| = | | Anna | Admin |", [["[x]", "", "Anna", "Admin"]]],
+          ["| [ ] | | Anna | Admin |", [["[ ]", "", "Anna", "Admin"]]],
+          [
+            "| | Erik | Admin |",
+            [
+              ["[x]", "", "Anna", "Member"],
+              ["[ ]", "", "Erik", "Admin"],
+            ],
+          ],
+          ["| | | Anna | Admin |", [["", "", "Anna", "Admin"]]],
+        ],
+      ],
+      [
+        "pipes",
+        ["[ ] | Country | Name | Role", "[x] | | Anna | Member"],
+        [
+          ["| Anna | Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["> | Anna | Admin", [[">", "[x]", "", "Anna", "Admin"]]],
+          ["= | | Anna | Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["[ ] | | Anna | Admin", [["[ ]", "", "Anna", "Admin"]]],
+          [
+            "| Erik | Admin",
+            [
+              ["[x]", "", "Anna", "Member"],
+              ["[ ]", "", "Erik", "Admin"],
+            ],
+          ],
+          ["| | Anna | Admin", [["", "", "Anna", "Admin"]]],
+        ],
+      ],
+    ];
+    describe.each(styles)("with %s", (_, base, patches) => {
+      it.each(patches)("%s", (patch, want) => {
+        const r = run(`extends: base\nrows: g\n  ${patch}`, {
+          base: ["grid #g", ...base].join("\n"),
+        });
+        expect(r.errors).toEqual([]);
+        const grid = r.tree.children[0];
+        const rows = gridRows([grid.text, ...grid.body]).slice(1);
+        expect(rows.map((row) => [...(row.hi ? [">"] : []), ...row.cells])).toEqual(want);
+      });
+    });
+  });
+
+  it("skips a markdown |---| line when it looks for the header and the rows", () => {
+    const base = "grid #g\n---\nNode | Card | Kept\nCheck | Ks | old";
+    const r = run("extends: base\nrows: g\n  Check | Ks | new\n  | Qs | new", { base });
+    expect(r.errors).toEqual([]);
+    const grid = r.tree.children[0];
+    expect([grid.text, ...grid.body]).toEqual([
+      "---",
+      "Node | Card | Kept",
+      "Check | Ks | new",
+      " | Qs | new",
+    ]);
+    // the header is not a row to change, and a |---| line is not a row at all
+    const table = "grid #g\n| Name | Role |\n|---|---|\n| Anna | Member |";
+    expect(run("extends: base\nrows: g\n  remove Zed", { base: table }).errors).toEqual([
+      { line: 3, message: 'no row "Zed" in the grid "g"; its rows are: Anna' },
+    ]);
+    expect(run("extends: base\nrows: g\n  remove Node", { base }).errors).toEqual([
+      { line: 3, message: 'no row "Node" in the grid "g"; its rows are: Check' },
+    ]);
+  });
+
   it("reads a mark before a markdown table's border, with or without a space", () => {
     const base = "grid #g\n| Name | Role |\n|---|---|\n| Anna | Member |\n| Erik | Member |";
     const r = run("extends: base\nrows: g\n  >|Anna|Admin|\n  *|Erik|Admin|\n  >*|Maja|Owner|", {

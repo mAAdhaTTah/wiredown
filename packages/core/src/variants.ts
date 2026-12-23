@@ -1,4 +1,4 @@
-import { bordered, rowCells, rowMarks } from "./components/grid";
+import { bordered, rowCells, rowMarks, SEPARATOR } from "./components/grid";
 import { parseCheck } from "./components/shared";
 import { nearest, parse, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
@@ -107,12 +107,20 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
   };
   /** A row's key: its first cell that is not a checkbox. */
   const rowKey = (row: string) => split(row).find((c) => c && !parseCheck(c)) ?? "";
+  /** The header and the rows after it, as the grid has them: without markdown |---| lines. */
+  const real = () => rows.map((row, at) => ({ row, at })).filter(({ row }) => !SEPARATOR.test(row));
   // the header sets the width; a grid with no rows yet takes any
-  const columns = rows.length ? split(rows[0]).length : Infinity;
-  const keys = () => rows.slice(1).map((r) => rowKey(r));
+  const [header] = real();
+  const columns = header ? split(header.row).length : Infinity;
+  const keys = () =>
+    real()
+      .slice(1)
+      .map(({ row }) => rowKey(row));
   /** The row with this key: -1 if none, null if several (an error: which is meant?). */
   const find = (key: string, line: number) => {
-    const hits = keys().flatMap((k, ri) => (k === key ? [ri + 1] : []));
+    const hits = real()
+      .slice(1)
+      .flatMap(({ row, at }) => (rowKey(row) === key ? [at] : []));
     if (hits.length > 1) {
       errors.push({
         line,
@@ -162,11 +170,12 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
     if (at === null || twice(key, line)) return;
     // a patch that leaves out the checkbox starts at the key column: of the
     // row it changes or, for a row it adds, of the last row
-    const like = rows[at > 0 ? at : rows.length - 1];
+    const like = at > 0 ? rows[at] : real().pop()?.row;
     let implied = "";
     if (like && parseCheck(split(like)[0])) {
-      // an empty first cell is a cell the patch wrote, not a checkbox it left out
-      if (cells[0] && cells[0] !== "=" && !parseCheck(cells[0])) {
+      // an empty first cell in a row as wide as the grid is the checkbox's cell, left empty
+      const full = !cells[0] && cells.length >= columns;
+      if (cells[0] !== "=" && !parseCheck(cells[0]) && !full) {
         cells = [at > 0 ? "=" : "[ ]", ...cells];
         implied = " with its checkbox";
       }
