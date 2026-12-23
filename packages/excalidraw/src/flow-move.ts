@@ -115,7 +115,7 @@ export function moveNode(flow: Flow, name: string, to: MoveTo): Moved {
     unresolved: routes
       .filter((r) => r.shaped)
       .flatMap((r) => {
-        const [off] = unmet(r);
+        const [off] = unmet(flow, r);
         if (!off) return [];
         return [{ ...arrowChange(r, off), unresolved: bentArrow(off), ...rect(r.arrow) }];
       }),

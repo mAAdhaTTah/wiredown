@@ -72,7 +72,9 @@ example:
   [
     "connect <flow.excalidraw.md> <from> <to> [<label>] [--json]",
     `Adds a straight arrow between the facing edges of two nodes, with an
-optional label.
+optional label. An arrow up or down stops short of a frame's label or notes
+instead of running through them, and arrows between one pair spread until
+their labels fit side by side.
 
 options:
   --json             print one JSON document instead
@@ -157,7 +159,8 @@ example:
     "lint <flow.excalidraw.md>... [--json]",
     `Reports what refresh would fix, and what a person must: missing screens,
 stale sizes and overlays, overlapping nodes, dangling arrows, arrows that
-cross a label or note. Never writes; exits 1 on any finding.
+cross a label or note, arrow labels that overlap. Never writes; exits 1 on
+any finding.
 
 options:
   --json             print one JSON document instead
@@ -178,7 +181,7 @@ its screens in a row; add-screen and decision place relative to a node,
 never by coordinates.
 refresh updates embed sizes and overlays after screens change; lint reports
 missing screens, stale sizes and overlays, overlapping nodes, dangling
-arrows and arrows that cross a label or note.
+arrows, arrows that cross a label or note and arrow labels that overlap.
 --screens picks the screens file new and add-screen embed from; every other
 command follows each frame's embed to its screens file.
 

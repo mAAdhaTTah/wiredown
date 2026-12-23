@@ -224,6 +224,34 @@ function moved(): string {
   return serializeFlow(flow);
 }
 
+// Two frames whose titles reach their middles, one below the other, with a
+// note on the upper: the arrow between them starts under the note and stops
+// above the lower frame's label, its fixed points outside both frames.
+function cleared(): string {
+  const flow = newFlow();
+  const screens = checkScreens(CHECKOUT).screens;
+  for (const [id, title, place] of [
+    ["cart", "Cart with the items to pay for"],
+    ["done", "Done, with the order's number", { below: "F1" }],
+  ] as const) {
+    const { width, height } = screenElements(layoutScreen(screens.find((s) => s.id === id)!.tree));
+    addScreen(flow, {
+      screenId: id,
+      title,
+      path: "docs/checkout/screens",
+      size: { width, height },
+      ...(place ? { place } : {}),
+    });
+  }
+  addNote(flow, "F1", "Card details are kept for the next order.");
+  connect(flow, "F1", "F2", { label: "Pay" });
+  const [arrow] = flow.elements.filter((e) => e.type === "arrow");
+  const [start, end] = [arrow.startBinding, arrow.endBinding] as { fixedPoint: number[] }[];
+  if (!(start.fixedPoint[1] > 1 && end.fixedPoint[1] < 0))
+    throw new Error(`arrow ends on its frames: ${JSON.stringify([start, end])}`);
+  return serializeFlow(flow);
+}
+
 /** Which elements each element is bound to, by id. */
 type Bound = Pick<Seen, "id" | "startBinding" | "endBinding" | "boundElements" | "containerId">;
 function bindings(elements: Bound[]) {
@@ -282,6 +310,7 @@ const FLOWS = {
   "docs/checkout/flows/refreshed.excalidraw.md": refreshed(),
   "docs/checkout/flows/removed.excalidraw.md": removed(),
   "docs/checkout/flows/moved.excalidraw.md": moved(),
+  "docs/checkout/flows/cleared.excalidraw.md": cleared(),
 };
 
 let obsidian: Obsidian;
@@ -440,6 +469,47 @@ describe.each(Object.entries(FLOWS))("Obsidian with the Excalidraw plugin: %s", 
     expect(lintFlow(parseFlow(saved), screens)).toEqual([]);
     expect(refreshFlow(parseFlow(saved), screens)).toEqual([]);
   });
+
+  // Excalidraw places a bound end from its fixed point whenever the node
+  // moves; one on the frame's edge would pull the end back through the label
+  it.runIf(path.endsWith("/cleared.excalidraw.md"))(
+    "keeps arrow ends off their frames as the frames move",
+    async () => {
+      const [arrow] = live.filter((e) => e.type === "arrow") as ExcalidrawElementJson[];
+      const ends = (["startBinding", "endBinding"] as const).map((b, i) => {
+        const frame = live.find((e) => e.id === (arrow[b] as { elementId: string }).elementId)!;
+        const y = Number(arrow.y) + (arrow.points as number[][])[i][1];
+        return { frame: frame.id!, off: y - Number(frame.y) };
+      });
+      // select each frame's image alone and nudge it down with the arrow keys
+      const after = await obsidian.run<{ moved: number; off: number }[]>(`(async () => {
+        const leaf = app.workspace.getLeavesOfType("excalidraw")
+          .find((l) => l.view.file?.path === ${JSON.stringify(path)});
+        app.workspace.setActiveLeaf(leaf, { focus: true });
+        const api = leaf.view.excalidrawAPI;
+        const find = (id) => api.getSceneElements().find((e) => e.id === id);
+        const out = [];
+        for (const [i, { frame }] of ${JSON.stringify(ends)}.entries()) {
+          const y0 = find(frame).y;
+          api.updateScene({ appState: { selectedElementIds: { [frame]: true }, selectedGroupIds: {}, editingGroupId: null } });
+          await new Promise((r) => setTimeout(r, 200));
+          const target = leaf.view.contentEl.querySelector(".excalidraw");
+          for (let n = 0; n < 10; n++) {
+            for (const type of ["keydown", "keyup"])
+              target.dispatchEvent(new KeyboardEvent(type, { key: "ArrowDown", code: "ArrowDown", bubbles: true, cancelable: true }));
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          await new Promise((r) => setTimeout(r, 300));
+          const a = find(${JSON.stringify(arrow.id)});
+          out.push({ moved: find(frame).y - y0, off: a.y + a.points.at(-i)[1] - find(frame).y });
+        }
+        return out;
+      })()`);
+      expect(after.map((a) => a.moved)).toEqual([10, 10]);
+      expect(after[0].off).toBeCloseTo(ends[0].off);
+      expect(after[1].off).toBeCloseTo(ends[1].off);
+    },
+  );
 
   // so a removed frame's number is free again
   it.runIf(path.endsWith("/removed.excalidraw.md"))("drops removed elements on save", () => {

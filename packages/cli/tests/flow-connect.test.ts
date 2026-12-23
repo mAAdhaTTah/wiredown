@@ -285,8 +285,12 @@ test("lint reports an arrow that crosses a label, not a row's arrows", async () 
     exitCode: 0,
     stdout: `${file}: 0 errors\n`,
   });
-  // under F1, F2's label is where the arrow from F1 arrives
+  // under F1, the arrow from F1 stops above F2's label
   expect((await run(["flow", "move", file, "F2", "--below", "F1"])).exitCode).toBe(0);
+  expect((await run(["flow", "lint", file])).stdout).toBe(`${file}: 0 errors\n`);
+  // so close under it that there is no room to: the arrow runs through the label
+  const y = Number(node(await read(file), "F1").height) + 60;
+  expect((await run(["flow", "move", file, "F2", `--to=0,${y}`])).exitCode).toBe(0);
   const arrow = arrows(await read(file))[0];
   const message = `arrow F1 -> F2 crosses F2's label; move a node with "wiredown flow move" or bend the arrow in the drawing`;
   const result = await run(["flow", "lint", file, "--json"]);

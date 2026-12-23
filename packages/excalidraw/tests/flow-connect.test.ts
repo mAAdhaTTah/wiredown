@@ -8,11 +8,14 @@ import {
   connect,
   flowFrames,
   flowNodes,
+  lintFlow,
   newFlow,
   parseFlow,
+  refreshFlow,
+  removeFromFlow,
   serializeFlow,
 } from "../src/index";
-import type { ExcalidrawElementJson, Flow } from "../src/index";
+import type { ExcalidrawElementJson, Flow, ScreenLookup } from "../src/index";
 import { bindingFailures, pluginFailures } from "./plugin-checks";
 
 const small = {
@@ -24,6 +27,12 @@ const small = {
 const tall = { ...small, size: { width: 400, height: 500 } }; // image 420x505
 const measure = (text: string) =>
   fontMeasurer(EXCALIFONT).measure(text, { fontSize: 16, fontFamily: 5 });
+
+/** Every embed's screen at the size `tall` was added with, so lint finds nothing stale. */
+const screens: ScreenLookup = () => ({
+  ok: true,
+  screen: { width: tall.size.width, height: tall.size.height, boxes: {} },
+});
 
 /** Plugin and binding checks pass, and the written file reads back to itself. */
 function valid(flow: Flow) {
@@ -193,7 +202,13 @@ test("connecting frames and decisions meets the diamond's sides", () => {
   expect(points(second)).toEqual([590 - half - 6, 172.5, 126, 172.5]);
   addScreen(flow, { ...small, place: { below: "D1" } });
   const down = byId(flow, connect(flow, "D1", "F2", { label: "no" }));
-  expect(points(down)).toEqual([590, 17.5 + 170 + 6, 590, 17.5 + 170 + 340 - 6]);
+  // F2's label reaches its middle, so the arrow stops 6px above the label
+  const top = Number(flow.elements.find((e) => e.text === "F2 · Home")!.y);
+  expect(top).toBe(17.5 + 170 + 340 - 48);
+  expect(points(down)).toEqual([590, 17.5 + 170 + 6, 590, top - 6]);
+  // and its fixed point names that point, above the frame, so Excalidraw keeps it
+  const { fixedPoint } = down.endBinding as { fixedPoint: number[] };
+  expect(fixedPoint).toEqual([0.5, -54 / Number(node(flow, "F2").height)]);
   expect(d.boundElements).toEqual([
     { type: "text", id: flow.elements[3].id },
     { id: first.id, type: "arrow" },
@@ -351,32 +366,31 @@ test("a person's pasted copy of a node is not a node", () => {
   valid(flow);
 });
 
-test("parallel labels move to one third from their own start", () => {
+test("parallel labels sit at the middle of their arrows, where Excalidraw draws them", () => {
   const flow = newFlow();
   addScreen(flow, tall);
   addScreen(flow, tall);
   const first = connect(flow, "F1", "F2", { label: "Invite member" });
   const label = flow.elements.find((e) => e.containerId === first)!;
-  const version = Number(label.version);
+  const before = structuredClone([byId(flow, first), label]);
   const second = connect(flow, "F2", "F1", { label: "Sent" });
-  expect(Number(label.version)).toBe(version + 1);
-  const other = flow.elements.find((e) => e.containerId === second)!;
-  expect(Number(label.x) + Number(label.width)).toBeLessThan(Number(other.x));
+  // side by side, 70px apart, the labels fit: the first arrow is left alone
+  expect([byId(flow, first), label]).toEqual(before);
   // a person's copy of the first arrow and its label is left where it is
   const copy: ExcalidrawElementJson = { ...structuredClone(byId(flow, first)), id: "copyarrw" };
   const copied = { ...structuredClone(label), id: "copylabl", containerId: copy.id, x: 2100 };
   copy.boundElements = [{ type: "text", id: copied.id }];
   flow.elements.push(copy, copied);
-  const before = structuredClone(copied);
+  const kept = structuredClone(copied);
   const third = connect(flow, "F1", "F2", { label: "Again" });
-  expect(copied).toEqual(before);
+  expect(copied).toEqual(kept);
   flow.elements.splice(flow.elements.indexOf(copy), 2);
   for (const id of [first, second, third]) {
     const a = byId(flow, id);
     const t = flow.elements.find((e) => e.containerId === id)!;
     const [sx, sy, ex, ey] = points(a);
-    expect(Number(t.x) + Number(t.width) / 2).toBeCloseTo(sx + (ex - sx) / 3);
-    expect(Number(t.y) + Number(t.height) / 2).toBeCloseTo(sy + (ey - sy) / 3);
+    expect(Number(t.x) + Number(t.width) / 2).toBeCloseTo((sx + ex) / 2);
+    expect(Number(t.y) + Number(t.height) / 2).toBeCloseTo((sy + ey) / 2);
   }
   valid(flow);
 });
@@ -434,4 +448,134 @@ test("notes stack by position after their drawing order is swapped", () => {
   [a.y, b.y] = [b.y, a.y];
   const c = byId(flow, addNote(flow, "F1", "C"));
   expect(c.y).toBe(305);
+});
+
+// issue 53: a screen placed below a decision, with an arrow each way
+function below(title: string) {
+  const flow = newFlow();
+  addDecision(flow, { text: "Valid?" });
+  addScreen(flow, { ...tall, title, place: { below: "D1" } });
+  const image = node(flow, "F1");
+  const label = flow.elements.find((e) => String(e.text).startsWith("F1 ·"))!;
+  return { flow, image, label };
+}
+
+test("an arrow down to a frame stops above its label only when it would cross it", () => {
+  // a short label ends left of the frame's middle: the arrow meets the frame
+  const short = below("Error");
+  const met = byId(short.flow, connect(short.flow, "D1", "F1", { label: "No" }));
+  expect(points(met)[3]).toBe(Number(short.image.y) - 6);
+  expect(met.endBinding).toMatchObject({ fixedPoint: [0.5, 0] });
+  expect(lintFlow(short.flow, screens)).toEqual([]);
+  // a long one reaches it: both arrows stop 6px above the label, either way
+  const { flow, image, label } = below("Invalid email address error");
+  expect(Number(label.width)).toBeGreaterThan(Number(image.width) / 2);
+  const down = byId(flow, connect(flow, "D1", "F1", { label: "No" }));
+  const up = byId(flow, connect(flow, "F1", "D1", { label: "Fix email, Send invite" }));
+  expect(points(down)[3]).toBe(Number(label.y) - 6);
+  expect(points(up)[1]).toBe(Number(label.y) - 6);
+  const off = (Number(label.y) - 6 - Number(image.y)) / Number(image.height);
+  expect(down.endBinding).toMatchObject({ fixedPoint: [0.5, off] });
+  expect((up.startBinding as { fixedPoint: number[] }).fixedPoint[1]).toBe(off);
+  expect(lintFlow(flow, screens)).toEqual([]);
+  expect(refreshFlow(flow, screens)).toEqual([]);
+  valid(flow);
+});
+
+test("arrows up and down between a pair spread until their labels fit side by side", () => {
+  const { flow } = below("Error");
+  const down = byId(flow, connect(flow, "D1", "F1", { label: "No" }));
+  const before = structuredClone(down);
+  const up = byId(flow, connect(flow, "F1", "D1", { label: "Fix email, Send invite" }));
+  const [no, fix] = [down, up].map((a) => flow.elements.find((e) => e.containerId === a.id)!);
+  // not 70px: half of each label and 16px between them; the first arrow stays
+  expect(Number(up.x) - Number(down.x)).toBe((Number(no.width) + Number(fix.width)) / 2 + 16);
+  expect(down).toEqual(before);
+  expect(Number(no.x) + Number(no.width) + 16).toBeCloseTo(Number(fix.x));
+  expect(lintFlow(flow, screens)).toEqual([]);
+  // a third arrow with a wider label moves the second further out
+  const version = Number(up.version);
+  const third = byId(flow, connect(flow, "D1", "F1", { label: "Somebody else is using it" }));
+  const wide = flow.elements.find((e) => e.containerId === third.id)!;
+  expect(Number(down.x) - Number(third.x)).toBe((Number(no.width) + Number(wide.width)) / 2 + 16);
+  expect(Number(up.x) - Number(down.x)).toBe(Number(down.x) - Number(third.x));
+  expect(Number(up.version)).toBe(version + 1);
+  expect(lintFlow(flow, screens)).toEqual([]);
+  expect(refreshFlow(flow, screens)).toEqual([]);
+  // removing it brings the second back
+  removeFromFlow(flow, [third.id]);
+  expect(Number(up.x) - Number(down.x)).toBe((Number(no.width) + Number(fix.width)) / 2 + 16);
+  expect(lintFlow(flow, screens)).toEqual([]);
+  valid(flow);
+});
+
+test("lint reports labels that overlap where the arrows cannot spread further", () => {
+  const { flow } = below("Error");
+  // two labels near the 200px wrap need more than the diamond's half width
+  const first = connect(flow, "D1", "F1", {
+    label: "Somebody else is using that email address for an account already",
+  });
+  const second = connect(flow, "F1", "D1", {
+    label: "Fix the email address in the form, then send the invite again",
+  });
+  expect(Number(byId(flow, second).x) - Number(byId(flow, first).x)).toBe(130 - 6);
+  expect(lintFlow(flow, screens)).toEqual([
+    {
+      frame: "F1",
+      element: second,
+      message:
+        'arrow F1 -> D1: its label overlaps the label of arrow D1 -> F1; move a node with "wiredown flow move", or remove one arrow and connect it again with a shorter label',
+    },
+  ]);
+  expect(refreshFlow(flow, screens)).toEqual([]);
+});
+
+test("an arrow leaving a frame downwards starts under its notes, as they come and go", () => {
+  const flow = newFlow();
+  addScreen(flow, { ...tall, title: "A" });
+  addScreen(flow, { ...tall, title: "B", place: { below: "F1" } });
+  const arrow = byId(flow, connect(flow, "F1", "F2", { label: "Next" }));
+  const bottom = Number(node(flow, "F1").y) + Number(node(flow, "F1").height);
+  expect(points(arrow)[1]).toBe(bottom + 6);
+  const note = byId(flow, addNote(flow, "F1", "Only admins see the invite button"));
+  const under = Number(note.y) + Number(note.height) + 6;
+  expect(points(arrow)[1]).toBe(under);
+  expect((arrow.startBinding as { fixedPoint: number[] }).fixedPoint[1]).toBeGreaterThan(1);
+  // its label follows to the arrow's new middle
+  const label = flow.elements.find((e) => e.containerId === arrow.id)!;
+  const [, sy, , ey] = points(arrow);
+  expect(Number(label.y) + Number(label.height) / 2).toBe((sy + ey) / 2);
+  expect(lintFlow(flow, screens)).toEqual([]);
+  // a person bends it: its start under the note still meets F1
+  const straight = structuredClone(arrow.points) as number[][];
+  arrow.points = [straight[0], [40, straight[1][1] / 2], straight[1]];
+  expect(lintFlow(flow, screens)).toEqual([]);
+  arrow.points = straight;
+  removeFromFlow(flow, ["F1:note"]);
+  expect(points(arrow)[1]).toBe(bottom + 6);
+  expect(arrow.startBinding).toMatchObject({ fixedPoint: [0.5, 1] });
+  expect(lintFlow(flow, screens)).toEqual([]);
+  valid(flow);
+});
+
+test("an arrow drawn before this, through a label, no longer meets its frame until refresh", () => {
+  const { flow, image, label } = below("Invalid email address error");
+  const arrow = byId(flow, connect(flow, "D1", "F1", { label: "No" }));
+  const placed = structuredClone(arrow);
+  // as connect placed it before: on the frame's top edge
+  const dy = Number(image.y) - 6 - Number(arrow.y);
+  const onEdge = [
+    [0, 0],
+    [0, dy],
+  ];
+  Object.assign(arrow, { height: dy, points: onEdge });
+  arrow.endBinding = { ...(arrow.endBinding as object), fixedPoint: [0.5, 0] };
+  expect(lintFlow(flow, screens).map((f) => f.message)).toEqual([
+    'arrow D1 -> F1 no longer meets F1; run "wiredown flow refresh"',
+  ]);
+  expect(refreshFlow(flow, screens)).toMatchObject([{ kind: "arrow", from: "D1", to: "F1" }]);
+  expect(points(arrow)).toEqual(points(placed));
+  expect(arrow.endBinding).toEqual(placed.endBinding);
+  expect(points(arrow)[3]).toBe(Number(label.y) - 6);
+  expect(lintFlow(flow, screens)).toEqual([]);
 });

@@ -263,14 +263,22 @@ relative to the nodes where they are now, so moving them by hand is fine.
   is the diamond's element id and `text` is as written, wrapped.
 - `wiredown flow connect <flow.excalidraw.md> <from> <to> [<label>] [--json]`
   appends a straight arrow between the facing edges of two nodes, bound to
-  both, with an optional label. A further arrow between the same pair is
-  offset beside the first. Existing arrows are not rerouted. Prints
+  both, with an optional label. An arrow up or down that would run through
+  a frame's label (above it) or notes (under it) stops 6 px short of them
+  instead of at the frame, unless that leaves it under 24 px long. A further
+  arrow between the same pair is offset beside the first: by 70 px, or by
+  more when their labels, which Excalidraw draws at the middle of each arrow,
+  would not fit side by side with 16 px between them, as far as the nodes are
+  wide. That can move the pair's other straight arrows; no other arrow is
+  rerouted. Prints
   `F2 -> D1  "Submit"`; JSON is
   `{ flow, arrow: { id, from, to, label, x, y, width, height } }` (`label` is
   `null` when absent; `x`, `y` is the arrow's start).
 - `wiredown flow note <flow.excalidraw.md> <node> <text> [--json]` appends a
   free text note under the node, below the notes still in its stack, wrapped to the
   node's width. The note joins the node's group, so it moves with the node.
+  A straight arrow that leaves the frame downwards moves its start to under
+  the note, and back when `flow remove` takes the note.
   Prints `F1  note <element-id>`; JSON is
   `{ flow, note: { id, node, text, x, y, width, height } }` (`text` as
   written, wrapped).
@@ -428,10 +436,19 @@ overlaps F1; …` (touching edges are fine);
   of one of our nodes, its own ends' included, once per arrow and label or
   note: `F4: arrow D1 -> F4 crosses F4's label; move a node with "wiredown
 flow move" or bend the arrow in the drawing`, `F5: arrow F4 -> F5 crosses
-F5's note AbCd1234; …` (touching an edge is fine). An arrow up or down
-  meets the middle of a frame's top or bottom edge, so it crosses a label or
-  note that reaches that far. Refresh does not fix it, and a straight arrow
-  that no longer meets its node is checked once refresh has re-routed it;
+F5's note AbCd1234; …` (touching an edge is fine). `connect` keeps an arrow
+  up or down off its own frames' labels and notes, so this is an arrow through
+  another node's label or note, one beside a decision's note, one a person
+  bent, or two frames too close for the arrow to stop short. Refresh does not
+  fix it, and a straight arrow that no longer meets its node is checked once
+  refresh has re-routed it. An arrow drawn before `connect` stopped short is
+  such an arrow: `arrow D1 -> F3 no longer meets F3; run "wiredown flow
+refresh"`;
+- two labels of our arrows that overlap where Excalidraw draws them, on the
+  later arrow: `F3: arrow F3 -> D1: its label overlaps the label of arrow D1
+-> F3; move a node with "wiredown flow move", or remove one arrow and connect
+it again with a shorter label`. The arrows between one pair spread to fit
+  their labels only as far as the nodes are wide;
 - an image whose `fileId` has no `## Embedded Files` entry;
 - data written by a newer wiredown, once: `this drawing was written by a
 newer wiredown (data version N)`; that data is otherwise ignored.

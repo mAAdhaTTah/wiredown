@@ -94,8 +94,12 @@ The root export renders nothing; SVG export is in the Node entry,
   - `connect(flow, from, to, { label? })` appends a straight arrow between
     the facing edges of two nodes, where they are now, bound at both ends,
     with an optional bound-text label (`ConnectOptions`); it returns the
-    arrow's element id. Further arrows between the same pair are offset so
-    they do not overlap.
+    arrow's element id. An arrow up or down that would run through a
+    frame's label or notes stops 6px short of them, and its binding's
+    `fixedPoint` then names that point, outside the frame's box (below 0 or
+    above 1), so that Excalidraw keeps the end there when the frame moves.
+    Further arrows between the same pair are offset so they do not overlap:
+    by 70px, or more when their labels would not fit side by side.
   - `addNote(flow, node, text)` appends a free grey text under a frame or to
     the right of a decision (below its earlier notes), wrapped to the node's
     width, and returns its id. The note takes the node's Excalidraw groups from
@@ -105,7 +109,10 @@ The root export renders nothing; SVG export is in the Node entry,
 
   A `Place` is `{ rightOf: "F2" }` or `{ below: "D1" }`; without one, a new
   node goes right of the rightmost node. Unknown nodes throw a `FlowError`
-  and change nothing. Existing elements are never moved or restyled; `connect` only
+  and change nothing. Existing elements are never moved or restyled, but for
+  our straight arrows whose place a command changes: the pair's other arrows
+  when `connect` adds a wider label, and a frame's arrows when `addNote` or
+  `removeFromFlow` adds or takes a note they start under. `connect` also
   adds the arrow to its two nodes' `boundElements`, as Excalidraw's binding
   requires, and a note may add the group to its node. A person's pasted
   copy of a node (its data's `id` names another element) is not a node:
@@ -200,7 +207,8 @@ The root export renders nothing; SVG export is in the Node entry,
   their frame, straight arrows of ours whose ends are more than 12px from where
   `connect` would put them now or inside a frame (Excalidraw moves ends bound
   to a diamond by up to 6px when it opens the drawing), arrows of ours that run
-  through the label or a note of a node (touching an edge does not), dangling
+  through the label or a note of a node (touching an edge does not), labels
+  of our arrows that overlap where Excalidraw draws them, dangling
   arrow or text bindings, images without an `## Embedded Files` entry, and data from a newer
   wiredown. Overlays belong to the frame whose image id their `anchor` records.
 
@@ -211,7 +219,7 @@ The root export renders nothing; SVG export is in the Node entry,
   overlaps the frame, to 20px under it, keeping their order. It then re-routes
   each two-point arrow of ours whose ends are off with the geometry `connect`
   uses, keeping the arrow's slot, id and bindings' mode, and places its label as
-  `connect` does (halfway, or a third along when the pair has parallel arrows).
+  `connect` does (halfway, where Excalidraw draws it).
   Displaced labels and notes return to their places. Bent arrows, decisions and
   hand-drawn elements never move. Frames are not moved apart, so a frame that
   grew may overlap its neighbour. It returns `FlowChange`s:
