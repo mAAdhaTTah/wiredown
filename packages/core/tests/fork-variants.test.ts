@@ -282,6 +282,24 @@ describe("rows", () => {
     ]);
   });
 
+  it("reads a header's literal * or > cell as the grid does", () => {
+    const cells = (r: { tree: SpecNode }) => {
+      const grid = r.tree.children[0];
+      return gridRows([grid.text, ...grid.body]);
+    };
+    for (const mark of ["*", ">"]) {
+      const r = run("extends: base\nrows: g\n  >Anna\n  Erik | Admin", {
+        base: `grid #g\n${mark}|Role\nAnna | Member`,
+      });
+      expect(r.errors).toEqual([]);
+      expect(cells(r)).toMatchObject([
+        { hi: false, selected: false, cells: [mark, "Role"] },
+        { hi: true, cells: ["Anna", "Member"] },
+        { hi: false, cells: ["Erik", "Admin"] },
+      ]);
+    }
+  });
+
   it("rejects a row changed twice in one patch", () => {
     const base = "grid #g\n[ ] | Name | Role\n[ ] | Anna | Member\n[ ] | Erik | Member";
     const r = run(

@@ -1,4 +1,4 @@
-import { rowCells } from "./components/grid";
+import { bordered, rowCells, rowMarks } from "./components/grid";
 import { parseCheck } from "./components/shared";
 import { nearest, parse, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
@@ -88,16 +88,14 @@ function check(tree: SpecNode, errors: ParseError[], variant: boolean): void {
 }
 
 // ---------- grid rows ----------
-const MARKS = /^[>*\s]*/;
-
 /** Applies a rows: patch to a grid; `lines` are the block's, to name each patch row's line. */
 function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: string[]): void {
   const rows = [grid.text, ...grid.body].filter(Boolean);
   const pipe = [...rows, ...op.body].some((r) => r.includes("|"));
   const sep = pipe ? " | " : ", ";
-  // as in the grid, a leading | is a border only if the header starts with one
-  const border = (rows[0] ?? op.body[0] ?? "").replace(MARKS, "").startsWith("|");
-  const split = (row: string) => rowCells(row.replace(MARKS, ""), pipe, border);
+  // marks and borders are read as the grid reads them; a grid with no rows yet takes the patch's
+  const border = bordered(rows.length ? rows : op.body);
+  const split = (row: string) => rowCells(rowMarks(row).s, pipe, border);
   /** A row as text, with its border if the grid has them. */
   const join = (marks: string, cells: string[]) =>
     marks + (border ? (marks ? " | " : "| ") : "") + cells.join(sep);
@@ -149,7 +147,8 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
       }
       return;
     }
-    const marks = (MARKS.exec(patch) ?? [""])[0].replace(/\s/g, "");
+    const { hi, selected } = rowMarks(patch);
+    const marks = (hi ? ">" : "") + (selected ? "*" : "");
     let cells = split(patch);
     const key = cells.find((c) => c && c !== "=" && !parseCheck(c)) ?? "";
     const at = find(key, line);

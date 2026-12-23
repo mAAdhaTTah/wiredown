@@ -57,31 +57,44 @@ export function rowCells(row: string, pipe: boolean, border: boolean): string[] 
   return (pipe ? s.split("|") : s.split(",")).map((t) => t.trim());
 }
 
+const SEPARATOR = /^\|?\s*:?-{2,}/; // a markdown |---| line
+
+/** A row without its marks: ">" for the row the user is acting on, "*" for a selected row. */
+export function rowMarks(row: string) {
+  let s = row.trim();
+  let selected = false,
+    hi = false;
+  // a mark that is a cell of its own (">|", "*,") is text
+  if (s.startsWith(">") && !s.startsWith(">|") && !s.startsWith(">,")) {
+    hi = true;
+    s = s.slice(1).trim();
+  }
+  if (s.startsWith("*") && !s.startsWith("*|") && !s.startsWith("*,")) {
+    selected = true;
+    s = s.slice(1).trim();
+  }
+  return { selected, hi, s };
+}
+
+/** Whether a grid's rows have a | border: its header row starts with one. */
+export function bordered(lines: string[]): boolean {
+  const header = lines.find((r) => !SEPARATOR.test(r));
+  return header !== undefined && rowMarks(header).s.startsWith("|");
+}
+
 /**
  * A grid's lines split into cells, without markdown |---| lines. Cells
  * split on | if any line has one, else on commas; `index` is the row's
- * position in `lines`. Rows have a | border if the header starts with one.
+ * position in `lines`.
  */
 export function gridRows(lines: string[]) {
-  const rows = lines.map((r, index) => ({ r, index })).filter(({ r }) => !/^\|?\s*:?-{2,}/.test(r)); // drop markdown |---| lines
+  const rows = lines.map((r, index) => ({ r, index })).filter(({ r }) => !SEPARATOR.test(r));
   const usePipe = rows.some(({ r }) => r.includes("|"));
-  const marked = rows.map(({ r, index }) => {
-    let s = r.trim();
-    let selected = false,
-      hi = false;
-    // ">" marks the row the user is acting on; "*" marks a selected row
-    if (s.startsWith(">") && !s.startsWith(">|") && !s.startsWith(">,")) {
-      hi = true;
-      s = s.slice(1).trim();
-    }
-    if (s.startsWith("*") && !s.startsWith("*|") && !s.startsWith("*,")) {
-      selected = true;
-      s = s.slice(1).trim();
-    }
-    return { index, selected, hi, s };
+  const border = bordered(lines);
+  return rows.map(({ r, index }) => {
+    const { selected, hi, s } = rowMarks(r);
+    return { index, selected, hi, cells: rowCells(s, usePipe, border) };
   });
-  const border = !!marked[0]?.s.startsWith("|");
-  return marked.map(({ s, ...row }) => ({ ...row, cells: rowCells(s, usePipe, border) }));
 }
 
 export const grid: Component = (ctx, node, x, y, slot) => {
