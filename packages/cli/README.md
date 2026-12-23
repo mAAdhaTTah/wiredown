@@ -280,8 +280,9 @@ relative to the nodes where they are now, so moving them by hand is fine.
   element id, place and order, is wrapped again to the node's width, and
   the node's notes under it move by the change in its height. That covers
   the notes within 60 px sideways of where the node's notes go, however far
-  down; a note moved further aside stays, and replacing such a note moves
-  nothing. Prints
+  down; a note moved further aside stays, and replacing such a note, or one
+  dragged more than 60 px above the frame's bottom edge (the decision's
+  middle), moves nothing. Prints
   `F1  note <element-id> replaced`; JSON has the same shape as `flow note`.
   A number the node has no note for is an error listing the range, such as
   `F2 has 2 notes; F2:note:3 is not one of F2:note:1 to :2`.

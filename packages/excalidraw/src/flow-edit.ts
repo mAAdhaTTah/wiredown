@@ -663,7 +663,9 @@ export function addNote(flow: Flow, node: string, text: string): string {
 /**
  * Where a node's notes go: the top-left of its first note, under a frame or
  * beside a decision. `has` is whether an element is still in that column: no
- * further sideways than a hand nudge, and not above it.
+ * further sideways than a hand nudge from `x`, and no higher than a hand
+ * nudge above the frame's bottom edge or the decision's middle, which is
+ * NOTE_GAP more above `y` (80 px in all).
  */
 function noteColumn(n: FlowNode) {
   const b = boxOf(n);
@@ -706,7 +708,7 @@ function notesOf(flow: Flow, n: FlowNode, at?: number): ExcalidrawElementJson[] 
       (e) => !e.isDeleted && identity(e)?.role === "note" && identity(e)?.anchor === n.element.id,
     )
     .sort((a, b) => Number(a.y) - Number(b.y) || Number(a.x) - Number(b.x));
-  if (!notes.length || (at !== undefined && (at < 1 || at > notes.length)))
+  if (!notes.length || (at !== undefined && (!Number.isInteger(at) || at < 1 || at > notes.length)))
     throw new FlowError(
       `${n.node} has ${notes.length || "no"} note${notes.length === 1 ? "" : "s"}` +
         (notes.length

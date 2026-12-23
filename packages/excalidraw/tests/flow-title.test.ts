@@ -202,6 +202,9 @@ test("replaceNote names the notes there are", () => {
   expect(() => replaceNote(flow, "F2", 0, "x")).toThrow(
     "F2 has 3 notes; F2:note:0 is not one of F2:note:1 to :3",
   );
+  expect(() => replaceNote(flow, "F2", 1.5, "x")).toThrow(
+    "F2 has 3 notes; F2:note:1.5 is not one of F2:note:1 to :3",
+  );
   expect(() => replaceNote(flow, "F1", 1, "x")).toThrow("F1 has no notes");
   expect(() => replaceNote(flow, "F9", 1, "x")).toThrow('unknown node "F9" (nodes: F1, F2, D1)');
   expect(flow.elements).toEqual(before);
