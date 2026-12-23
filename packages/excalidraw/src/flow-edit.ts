@@ -660,6 +660,69 @@ export function addNote(flow: Flow, node: string, text: string): string {
   return note.id;
 }
 
+/** Sets a text element's text, re-measured at its own font size. */
+function setText(e: ExcalidrawElementJson, text: string) {
+  const size = measurer.measure(text, { fontSize: Number(e.fontSize), fontFamily: 5 });
+  Object.assign(e, { text, rawText: text, originalText: text, width: size.w, height: size.h });
+  touch(e);
+}
+/**
+ * Sets a frame's title, keeping its number: its label reads `F2 · <title>`
+ * and takes the new text's size. Nothing else changes. Returns the label's
+ * element id.
+ */
+export function retitle(flow: Flow, frame: string, title: string): string {
+  frameImage(flow, frame);
+  const label = nodeAttachments(flow, findNode(flow, frame)).find(
+    (p) => identity(p.element)?.role === "label",
+  )?.element;
+  if (!label) throw new FlowError(`${frame} has no label to retitle`);
+  setText(label, `${frame} · ${title}`);
+  return label.id;
+}
+/**
+ * A node's live notes from the top, as `F2:note:2` counts them: all of
+ * them, or only the `at`th.
+ */
+function notesOf(flow: Flow, n: FlowNode, at?: number): ExcalidrawElementJson[] {
+  const notes = flow.elements
+    .filter(
+      (e) => !e.isDeleted && identity(e)?.role === "note" && identity(e)?.anchor === n.element.id,
+    )
+    .sort((a, b) => Number(a.y) - Number(b.y) || Number(a.x) - Number(b.x));
+  if (!notes.length || (at !== undefined && (at < 1 || at > notes.length)))
+    throw new FlowError(
+      `${n.node} has ${notes.length || "no"} note${notes.length === 1 ? "" : "s"}` +
+        (notes.length
+          ? `; ${n.node}:note${at === undefined ? "" : `:${at}`} is not one of ${n.node}:note:1 to :${notes.length}`
+          : ""),
+    );
+  return at === undefined ? notes : [notes[at - 1]];
+}
+/**
+ * Replaces the text of a node's `at`th note from the top, wrapped to the
+ * node's width as `addNote` wraps it. The note keeps its place; the notes
+ * stacked under it move by the change in its height. A note a person moved
+ * out of the stack moves nothing. Returns the note's element id.
+ */
+export function replaceNote(flow: Flow, node: string, at: number, text: string): string {
+  const n = findNode(flow, node);
+  const [note] = notesOf(flow, n, at);
+  const stack = nodeAttachments(flow, n)
+    .filter((p) => identity(p.element)?.role === "note" && !p.far)
+    .map((p) => p.element);
+  const under = stack.includes(note) ? stack.slice(stack.indexOf(note) + 1) : [];
+  const height = Number(note.height);
+  setText(note, wrap(text, boxOf(n).w, Number(note.fontSize)));
+  const grew = Number(note.height) - height;
+  if (grew)
+    for (const e of under) {
+      e.y = Number(e.y) + grew;
+      touch(e);
+    }
+  return note.id;
+}
+
 /** Command positions for our own unambiguous attachments. */
 export function nodeAttachments(flow: Flow, n: FlowNode) {
   const b = boxOf(n);
@@ -1037,16 +1100,7 @@ export function removeFromFlow(
     const note = /^([^:]+):note(?::(\d+))?$/.exec(target);
     if (note) {
       const n = findNode(flow, note[1]);
-      const notes = live
-        .filter((e) => identity(e)?.role === "note" && identity(e)?.anchor === n.element.id)
-        .sort((a, b) => Number(a.y) - Number(b.y) || Number(a.x) - Number(b.x));
-      const at = note[2] === undefined ? undefined : Number(note[2]);
-      if (!notes.length || (at !== undefined && (at < 1 || at > notes.length)))
-        throw new FlowError(
-          `${n.node} has ${notes.length || "no"} note${notes.length === 1 ? "" : "s"}` +
-            (notes.length ? `; ${target} is not one of ${n.node}:note:1 to :${notes.length}` : ""),
-        );
-      const picked = at === undefined ? notes : [notes[at - 1]];
+      const picked = notesOf(flow, n, note[2] === undefined ? undefined : Number(note[2]));
       return {
         kind: "note",
         element: picked[0].id,

@@ -17,6 +17,8 @@ import {
   parseFlow,
   refreshFlow,
   removeFromFlow,
+  replaceNote,
+  retitle,
   screenElements,
   serializeFlow,
   styleScreens,
@@ -52,6 +54,7 @@ export interface FlowOptions {
   rightOf?: string;
   below?: string;
   to?: string;
+  replace?: number;
   json?: boolean;
 }
 async function exists(path: string) {
@@ -506,11 +509,11 @@ const arrowLine = (a: Arrow) =>
   `${a.from} -> ${a.to}${a.label === null ? "" : `  ${JSON.stringify(a.label)}`}\n`;
 
 /**
- * connect, note and decision: one change to an existing drawing, no screens
- * file needed. The drawing is written only if the change succeeds.
+ * connect, note, title and decision: one change to an existing drawing, no
+ * screens file needed. The drawing is written only if the change succeeds.
  */
 export async function editNodes(
-  command: "connect" | "note" | "decision",
+  command: "connect" | "note" | "title" | "decision",
   file: string,
   args: string[],
   options: FlowOptions = {},
@@ -527,9 +530,18 @@ export async function editNodes(
       [value, line] = [arrow, arrowLine(arrow)];
     } else if (command === "note") {
       const [node, text] = args;
-      const id = addNote(flow, node, text);
+      const id =
+        options.replace === undefined
+          ? addNote(flow, node, text)
+          : replaceNote(flow, node, options.replace, text);
       const e = elementById(flow, id);
-      [value, line] = [{ id, node, text: e.text, ...box(e) }, `${node}  note ${id}\n`];
+      value = { id, node, text: e.text, ...box(e) };
+      line = `${node}  note ${id}${options.replace === undefined ? "" : " replaced"}\n`;
+    } else if (command === "title") {
+      const [frame, title] = args;
+      const id = retitle(flow, frame, title);
+      value = { frame, id, title, ...box(elementById(flow, id)) };
+      line = `${frame}  title ${JSON.stringify(title)}\n`;
     } else {
       const node = addDecision(flow, { text: args[0], place: place(options) });
       const e = flowNodes(flow).find((n) => n.node === node)!.element;
@@ -699,6 +711,7 @@ const ARITY = {
   "add-screen": [1, 0, "a file and one screen id"],
   connect: [2, 1, "a file, two nodes and an optional label"],
   note: [2, 0, "a file, a node and the note's text"],
+  title: [2, 0, "a file, a frame and the title's text"],
   decision: [1, 0, "a file and the decision's text"],
   remove: [1, Infinity, "a file and at least one thing to remove"],
   move: [1, 0, "a file and a node"],
@@ -716,8 +729,8 @@ export function flowCommand(
   const arity = ARITY[command];
   if (!file || rest.length < arity[0] || rest.length > arity[0] + arity[1])
     throw new UsageError(`flow ${command} needs ${arity[2]}`);
-  if ((command === "note" || command === "decision" || command === "mark") && !rest.at(-1)?.trim())
-    throw new UsageError(`flow ${command} needs non-empty text`);
+  const worded = ["note", "title", "decision", "mark"].includes(command);
+  if (worded && !rest.at(-1)?.trim()) throw new UsageError(`flow ${command} needs non-empty text`);
   if ((command === "new" || command === "add-screen") && rest.length && !values.screens)
     throw new UsageError(`flow ${command} needs --screens <screens.md> to embed screens from`);
   const placements = [values["right-of"], values.below, values.to].filter(Boolean).length;
@@ -730,6 +743,10 @@ export function flowCommand(
     throw new UsageError("flow move needs --right-of <node>, --below <node> or --to <x>,<y>");
   const screens = command === "new" || command === "add-screen";
   if (command !== "add-screen" && values.title) throw new UsageError("--title requires add-screen");
+  const replace = values.replace as string | undefined;
+  if (command !== "note" && replace !== undefined) throw new UsageError("--replace requires note");
+  if (replace !== undefined && !/^[1-9]\d*$/.test(replace))
+    throw new UsageError(`--replace is a note's number, such as 2, not "${replace}"`);
   // other commands follow each frame's embed to its screens file
   if (!screens && values.screens) throw new UsageError("--screens requires new or add-screen");
   const options = {
@@ -738,6 +755,7 @@ export function flowCommand(
     rightOf: values["right-of"] as string | undefined,
     below: values.below as string | undefined,
     to: values.to as string | undefined,
+    replace: replace === undefined ? undefined : Number(replace),
     json: values.json === true,
   };
   if (command === "refresh") return refreshFlowFile(file, options);
@@ -746,7 +764,7 @@ export function flowCommand(
     return editOverlay(command, file, rest, options);
   if (command === "remove") return removeFlowItems(file, rest, options);
   if (command === "move") return moveFlowNode(file, rest[0], moveTo(options), options);
-  if (command === "connect" || command === "note" || command === "decision")
+  if (command === "connect" || command === "note" || command === "title" || command === "decision")
     return editNodes(command, file, rest, options);
   return editFlow(command, file, rest, options);
 }

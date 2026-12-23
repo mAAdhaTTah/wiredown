@@ -161,6 +161,9 @@ is the source of truth for the flow; the agent and the person both edit it.
     after its layout changes;
   - `flow move F3 --right-of F2` moves a node with what belongs to it
     (label, notes, overlays) and re-routes its arrows;
+  - `flow title F2 "…"` and `flow note F2 --replace 1 "…"` change a frame's
+    title or a note's text in place, keeping the frame's number and the
+    note's order;
   - `flow remove F2`, `flow remove 'F1->F2'` (also an overlay, notes or an
     element id) removes what the commands drew, with what belongs to it,
     and never what a person drew;

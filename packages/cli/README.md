@@ -274,6 +274,26 @@ relative to the nodes where they are now, so moving them by hand is fine.
   Prints `F1  note <element-id>`; JSON is
   `{ flow, note: { id, node, text, x, y, width, height } }` (`text` as
   written, wrapped).
+- `wiredown flow note <flow.excalidraw.md> <node> --replace <n> <text>
+[--json]` rewrites the node's nth note from the top (the numbering of
+  `F2:note:2` in `flow remove`) instead of appending one. The note keeps its
+  element id, place and order, is wrapped again to the node's width, and
+  the notes stacked under it move by the change in its height; a note
+  moved out of the stack by hand moves nothing. Prints
+  `F1  note <element-id> replaced`; JSON has the same shape as `flow note`.
+  A number the node has no note for is an error listing the range, such as
+  `F2 has 2 notes; F2:note:3 is not one of F2:note:1 to :2`.
+- `wiredown flow title <flow.excalidraw.md> <frame> <text> [--json]` sets a
+  frame's title: its label becomes `F2 · <text>`, resized to the new text.
+  The frame keeps its number, place, arrows, notes and overlays. Use it
+  after a screen's heading changes: the title is copied from the heading
+  when the frame is added, and `flow refresh` does not change it, because a
+  title given with `--title` is meant to differ from the heading. Prints
+  `F2  title "Team members"`; JSON is
+  `{ flow, title: { frame, id, title, x, y, width, height } }`, where `id`
+  and the box are the label's. A decision, an unknown frame or a frame
+  whose label was deleted is an error. A longer label can end up under an
+  arrow, which `flow lint` then reports.
 
 An unknown node (the error lists the nodes that exist), a node name two
 elements claim (a copy pasted before elements recorded their own id: remove
