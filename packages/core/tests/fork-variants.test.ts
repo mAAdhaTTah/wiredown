@@ -557,6 +557,57 @@ describe("variant errors", () => {
     ]);
   });
 
+  it("says a verb takes the bare id when it is written with #", () => {
+    const bare = (verb: string, id: string) => ({
+      line: 2,
+      message: `${verb}: takes the bare id; write "${id}", not "#${id}"`,
+    });
+    for (const verb of ["replace", "after", "before"]) {
+      const r = run(`extends: base\n${verb}: #notice\n  text: New`);
+      expect(r.errors).toEqual([bare(verb, "notice")]);
+      expect(r.tree).toEqual(run("extends: base").tree);
+    }
+    const rows = run("extends: base\nrows: #boards\n  remove 2c3c4c");
+    expect(rows.errors).toEqual([bare("rows", "boards")]);
+    expect(rows.tree).toEqual(run("extends: base").tree);
+    // "\#" keeps the # as text, and it is still not part of the id
+    expect(run("extends: base\nreplace: \\#notice\n  text: New").errors).toEqual([
+      bare("replace", "notice"),
+    ]);
+  });
+
+  it("removes nothing when one of the ids is written with #", () => {
+    const unchanged = run("extends: base").tree;
+    const bare = (id: string) => ({
+      line: 2,
+      message: `remove: takes the bare id; write "${id}", not "#${id}"`,
+    });
+    const cases: [string, string[]][] = [
+      ["remove: #notice", ["notice"]],
+      ["remove: selection, #notice", ["notice"]],
+      ["remove: #notice, selection", ["notice"]],
+      ["remove: #selection, #notice", ["selection", "notice"]],
+    ];
+    for (const [line, ids] of cases) {
+      const r = run(`extends: base\n${line}`);
+      expect(r.errors).toEqual(ids.map(bare));
+      expect(r.tree).toEqual(unchanged);
+    }
+  });
+
+  it("asks for an id when a verb has none", () => {
+    for (const verb of ["replace", "remove", "after", "before", "rows"]) {
+      const r = run(`extends: base\n${verb}:`);
+      expect(r.errors).toEqual([
+        {
+          line: 2,
+          message: `${verb}: needs the id of a component in "base"; its ids are: win, selection, apply-row, notice, boards`,
+        },
+      ]);
+      expect(r.tree).toEqual(run("extends: base").tree);
+    }
+  });
+
   it("names the screens there are when the base is wrong", () => {
     const r = run("extends: bass");
     expect(r.errors).toEqual([
