@@ -156,6 +156,11 @@ rows: members
 Grids fill their container by default; use `(fit)` for content sizing.
 
 Highlight interactions in the FLOW with `flow highlight` and `flow mark`.
+In a grid with an id, `'#grid|row key'` names a row and
+`'#grid|row key|column header'` a cell (`'#members|Erik Lund|Role'`); the
+row key is the row's first cell that is not a checkbox, as written
+(`[Erik Lund]` for a link). A `*` at the start of a cell is state the screen
+shows (the chosen option), not the cell a step acts on.
 `(focus)` draws the same outline as a flow highlight, so never use it on a
 screen that appears in a flow; keep it for screens viewed on their own.
 Notes about the screen itself go as prose under its block; notes about a

@@ -82,17 +82,22 @@ example:
   ],
   [
     "highlight <flow.excalidraw.md> <frame> <#id> [--json]",
-    `Outlines a component of the frame's screen in the focus colour.
+    `Outlines a component of the frame's screen in the focus colour. In a
+grid with an id, '#grid|row key' names a row and '#grid|row key|column header'
+a cell; the row key is the row's first cell that is not a checkbox, as
+written, and neither names the header row.
 
 options:
   --json             print one JSON document instead
 
-example:
-  wiredown flow highlight flows/invite.excalidraw.md F1 '#invite'`,
+examples:
+  wiredown flow highlight flows/invite.excalidraw.md F1 '#invite'
+  wiredown flow highlight flows/invite.excalidraw.md F1 '#members|Erik Lund|Role'`,
   ],
   [
     "mark <flow.excalidraw.md> <frame> <#id> <label> [--json]",
-    `Places a numbered badge just outside a component's top-left corner.
+    `Places a numbered badge just outside a component's top-left corner. It
+takes the grid rows and cells that flow highlight takes.
 
 options:
   --json             print one JSON document instead
@@ -113,8 +118,9 @@ example:
   [
     "remove <flow.excalidraw.md> <what>... [--json]",
     `Removes, all or nothing: a node (F2, with its label, notes, overlays and
-arrows), an arrow ('F1->F2'), a highlight ('F2#invite'), a mark
-('F2#invite:3', with its label), notes ('F2:note', or 'F2:note:2' for the
+arrows), an arrow ('F1->F2'), a highlight ('F2#invite', or
+'F2#members|Erik Lund|Role' on a grid cell), a mark ('F2#invite:3', with its
+label), notes ('F2:note', or 'F2:note:2' for the
 second from the top) or an element id from lint or --json output. It never
 deletes what a person drew; their arrows bound to a removed node are unbound.
 
