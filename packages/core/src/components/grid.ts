@@ -48,29 +48,57 @@ function wrapCell(ctx: DrawContext, cell: Cell, inner: number): Label[] {
 }
 
 /**
+ * A row's cells. A leading | is a markdown table's border when `border`
+ * is set; otherwise it follows an empty first cell.
+ */
+export function rowCells(row: string, pipe: boolean, border: boolean): string[] {
+  let s = row.trim();
+  if (pipe) s = (border ? s.replace(/^\|/, "") : s).replace(/\|$/, "");
+  return (pipe ? s.split("|") : s.split(",")).map((t) => t.trim());
+}
+
+/** A markdown |---| line, which is not a row. */
+export const SEPARATOR = /^\|?\s*:?-{2,}/;
+
+/**
+ * A row without its marks: ">" for the row the user is acting on, "*" for
+ * a selected row. A mark that is a cell of its own (">|", "*,") is text,
+ * unless `compact` is set.
+ */
+export function rowMarks(row: string, compact = false) {
+  let s = row.trim();
+  const mark = (m: string) => s.startsWith(m) && (compact || !/^[|,]/.test(s.slice(1)));
+  let selected = false,
+    hi = false;
+  if (mark(">")) {
+    hi = true;
+    s = s.slice(1).trim();
+  }
+  if (mark("*")) {
+    selected = true;
+    s = s.slice(1).trim();
+  }
+  return { selected, hi, s };
+}
+
+/** Whether a grid's rows have a | border: its header row starts with one. */
+export function bordered(lines: string[]): boolean {
+  const header = lines.find((r) => !SEPARATOR.test(r));
+  return header !== undefined && rowMarks(header).s.startsWith("|");
+}
+
+/**
  * A grid's lines split into cells, without markdown |---| lines. Cells
  * split on | if any line has one, else on commas; `index` is the row's
  * position in `lines`.
  */
 export function gridRows(lines: string[]) {
-  const rows = lines.map((r, index) => ({ r, index })).filter(({ r }) => !/^\|?\s*:?-{2,}/.test(r)); // drop markdown |---| lines
+  const rows = lines.map((r, index) => ({ r, index })).filter(({ r }) => !SEPARATOR.test(r));
   const usePipe = rows.some(({ r }) => r.includes("|"));
+  const border = bordered(lines);
   return rows.map(({ r, index }) => {
-    let s = r.trim();
-    let selected = false,
-      hi = false;
-    // ">" marks the row the user is acting on; "*" marks a selected row
-    if (s.startsWith(">") && !s.startsWith(">|") && !s.startsWith(">,")) {
-      hi = true;
-      s = s.slice(1).trim();
-    }
-    if (s.startsWith("*") && !s.startsWith("*|") && !s.startsWith("*,")) {
-      selected = true;
-      s = s.slice(1).trim();
-    }
-    if (usePipe) s = s.replace(/^\|/, "").replace(/\|$/, "");
-    const cells = (usePipe ? s.split("|") : s.split(",")).map((t) => t.trim());
-    return { index, selected, hi, cells };
+    const { selected, hi, s } = rowMarks(r);
+    return { index, selected, hi, cells: rowCells(s, usePipe, border) };
   });
 }
 

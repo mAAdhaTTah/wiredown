@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gridRows } from "../src/components/grid";
 import { parse } from "../src/parse";
 import type { SpecNode } from "../src/types";
 import { extendsId, resolve } from "../src/variants";
@@ -247,6 +248,245 @@ describe("rows", () => {
     // without a checkbox column, a new row is added as written
     const plain = run("extends: base\nrows: g\n  Cara | c@x", { base: "grid #g\nName | Email" });
     expect(plain.tree.children[0].body).toEqual(["Cara | c@x"]);
+  });
+
+  it("keeps the empty first cell of a row it changes or adds", () => {
+    const cells = (r: { tree: SpecNode }) => {
+      const grid = r.tree.children[0];
+      return gridRows([grid.text, ...grid.body]).map((row) => row.cells);
+    };
+    const patch = "extends: base\nrows: g\n  > | Ks | Bet 75%\n  | Qs | Check";
+    const r = run(patch, {
+      base: "grid #g\nNode | Card | Kept\nCheck › Turn › ?\n | Ks | Bet 50%",
+    });
+    expect(r.errors).toEqual([]);
+    expect(r.tree.children[0].body).toEqual([
+      "Check › Turn › ?",
+      "> | Ks | Bet 75%",
+      " | Qs | Check",
+    ]);
+    expect(cells(r).slice(2)).toEqual([
+      ["", "Ks", "Bet 75%"],
+      ["", "Qs", "Check"],
+    ]);
+    // in a markdown table the leading | is a border, and stays one
+    const table = run("extends: base\nrows: g\n  > | | Ks | Bet 75% |\n  | | Qs | Check |", {
+      base: "grid #g\n| Node | Card | Kept |\n|---|---|---|\n| Check | Turn | ? |\n| | Ks | Bet 50% |",
+    });
+    expect(table.errors).toEqual([]);
+    expect(gridRows([table.tree.children[0].text, ...table.tree.children[0].body])).toMatchObject([
+      { cells: ["Node", "Card", "Kept"] },
+      { cells: ["Check", "Turn", "?"] },
+      { hi: true, cells: ["", "Ks", "Bet 75%"] },
+      { hi: false, cells: ["", "Qs", "Check"] },
+    ]);
+  });
+
+  it("reads a header's literal * or > cell as the grid does", () => {
+    const cells = (r: { tree: SpecNode }) => {
+      const grid = r.tree.children[0];
+      return gridRows([grid.text, ...grid.body]);
+    };
+    for (const mark of ["*", ">"]) {
+      const r = run("extends: base\nrows: g\n  >Anna\n  Erik | Admin", {
+        base: `grid #g\n${mark}|Role\nAnna | Member`,
+      });
+      expect(r.errors).toEqual([]);
+      expect(cells(r)).toMatchObject([
+        { hi: false, selected: false, cells: [mark, "Role"] },
+        { hi: true, cells: ["Anna", "Member"] },
+        { hi: false, cells: ["Erik", "Admin"] },
+      ]);
+    }
+  });
+
+  describe("a patched row reads as its patch line would in the grid", () => {
+    const read = (lines: string[]) =>
+      gridRows(lines).map(({ hi, selected, cells }) => ({ hi, selected, cells }));
+    const styles: [string, string, string[]][] = [
+      [
+        "pipes",
+        "Node | Card | Kept",
+        [
+          "Check | Ks | new",
+          "| Ks | new",
+          "> | Ks | new",
+          "* | Ks | new",
+          ">* | Ks | new",
+          ">Check | Ks | new",
+          "> * Check | Ks | new",
+          "*|Ks|new",
+          ">|Ks|new",
+          ">*|Ks|new",
+          "*>|Ks|new",
+          ">>|Ks|new",
+          "**|Ks|new",
+          "| * | new",
+          "[x] | Ks | new",
+          ">[ ] | Ks | new",
+        ],
+      ],
+      [
+        "commas",
+        "Node, Card, Kept",
+        [
+          "Check, Ks, new",
+          ", Ks, new",
+          "> , Ks, new",
+          "* , Ks, new",
+          ">* , Ks, new",
+          "*Check, Ks, new",
+          "*, Ks, new",
+          ">, Ks, new",
+          ">*, Ks, new",
+          "*>, Ks, new",
+        ],
+      ],
+      [
+        "a markdown table",
+        "| Node | Card | Kept |",
+        [
+          "| Check | Ks | new |",
+          "| | Ks | new |",
+          "> | | Ks | new |",
+          "* | Check | Ks | new |",
+          ">* | Check | Ks | new |",
+          "| * | Ks | new |",
+          "| > | Ks | new",
+          "> | * | Ks | new",
+          "Check | Ks | new",
+        ],
+      ],
+    ];
+    describe.each(styles)("with %s", (_, header, patches) => {
+      it.each(patches)("%s", (patch) => {
+        const [, want] = read([header, patch]);
+        expect(want.cells).toHaveLength(3);
+        const patched = (row: string[]) => {
+          const base = ["grid #g", header, ...row].join("\n");
+          const r = run(`extends: base\nrows: g\n  ${patch}`, { base });
+          expect(r.errors).toEqual([]);
+          const grid = r.tree.children[0];
+          return read([grid.text, ...grid.body]);
+        };
+        // added to a grid without the row, then changing the row it names
+        expect(patched([])).toEqual([read([header])[0], want]);
+        expect(patched([patch.replace("new", "old")])).toEqual([read([header])[0], want]);
+      });
+    });
+  });
+
+  it("takes an empty first cell as written, not as a checkbox left out", () => {
+    const base = "grid #g\n[ ] | Name | Role\n[ ] | Anna | Member";
+    const r = run("extends: base\nrows: g\n  | Anna | Admin\n  | Erik | Admin", { base });
+    expect(r.errors).toEqual([]);
+    expect(r.tree.children[0].body).toEqual([" | Anna | Admin", " | Erik | Admin"]);
+  });
+
+  describe("a patch that leaves out the checkbox starts at the next column", () => {
+    const styles: [string, string[], [string, string[][]][]][] = [
+      [
+        "commas",
+        ["[ ], Country, Name, Role", "[x], , Anna, Member"],
+        [
+          [", Anna, Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["> , Anna, Admin", [[">", "[x]", "", "Anna", "Admin"]]],
+          ["=, , Anna, Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["[ ], , Anna, Admin", [["[ ]", "", "Anna", "Admin"]]],
+          [
+            ", Erik, Admin",
+            [
+              ["[x]", "", "Anna", "Member"],
+              ["[ ]", "", "Erik", "Admin"],
+            ],
+          ],
+          // a row as wide as the grid leaves nothing out: its first cell is empty
+          [", , Anna, Admin", [["", "", "Anna", "Admin"]]],
+        ],
+      ],
+      [
+        "a markdown table",
+        ["| [ ] | Country | Name | Role |", "|---|---|---|---|", "| [x] | | Anna | Member |"],
+        [
+          ["| | Anna | Admin |", [["[x]", "", "Anna", "Admin"]]],
+          ["> | | Anna | Admin |", [[">", "[x]", "", "Anna", "Admin"]]],
+          ["| = | | Anna | Admin |", [["[x]", "", "Anna", "Admin"]]],
+          ["| [ ] | | Anna | Admin |", [["[ ]", "", "Anna", "Admin"]]],
+          [
+            "| | Erik | Admin |",
+            [
+              ["[x]", "", "Anna", "Member"],
+              ["[ ]", "", "Erik", "Admin"],
+            ],
+          ],
+          ["| | | Anna | Admin |", [["", "", "Anna", "Admin"]]],
+        ],
+      ],
+      [
+        "pipes",
+        ["[ ] | Country | Name | Role", "[x] | | Anna | Member"],
+        [
+          ["| Anna | Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["> | Anna | Admin", [[">", "[x]", "", "Anna", "Admin"]]],
+          ["= | | Anna | Admin", [["[x]", "", "Anna", "Admin"]]],
+          ["[ ] | | Anna | Admin", [["[ ]", "", "Anna", "Admin"]]],
+          [
+            "| Erik | Admin",
+            [
+              ["[x]", "", "Anna", "Member"],
+              ["[ ]", "", "Erik", "Admin"],
+            ],
+          ],
+          ["| | Anna | Admin", [["", "", "Anna", "Admin"]]],
+        ],
+      ],
+    ];
+    describe.each(styles)("with %s", (_, base, patches) => {
+      it.each(patches)("%s", (patch, want) => {
+        const r = run(`extends: base\nrows: g\n  ${patch}`, {
+          base: ["grid #g", ...base].join("\n"),
+        });
+        expect(r.errors).toEqual([]);
+        const grid = r.tree.children[0];
+        const rows = gridRows([grid.text, ...grid.body]).slice(1);
+        expect(rows.map((row) => [...(row.hi ? [">"] : []), ...row.cells])).toEqual(want);
+      });
+    });
+  });
+
+  it("skips a markdown |---| line when it looks for the header and the rows", () => {
+    const base = "grid #g\n---\nNode | Card | Kept\nCheck | Ks | old";
+    const r = run("extends: base\nrows: g\n  Check | Ks | new\n  | Qs | new", { base });
+    expect(r.errors).toEqual([]);
+    const grid = r.tree.children[0];
+    expect([grid.text, ...grid.body]).toEqual([
+      "---",
+      "Node | Card | Kept",
+      "Check | Ks | new",
+      " | Qs | new",
+    ]);
+    // the header is not a row to change, and a |---| line is not a row at all
+    const table = "grid #g\n| Name | Role |\n|---|---|\n| Anna | Member |";
+    expect(run("extends: base\nrows: g\n  remove Zed", { base: table }).errors).toEqual([
+      { line: 3, message: 'no row "Zed" in the grid "g"; its rows are: Anna' },
+    ]);
+    expect(run("extends: base\nrows: g\n  remove Node", { base }).errors).toEqual([
+      { line: 3, message: 'no row "Node" in the grid "g"; its rows are: Check' },
+    ]);
+  });
+
+  it("reads a mark before a markdown table's border, with or without a space", () => {
+    const base = "grid #g\n| Name | Role |\n|---|---|\n| Anna | Member |\n| Erik | Member |";
+    const r = run("extends: base\nrows: g\n  >|Anna|Admin|\n  *|Erik|Admin|\n  >*|Maja|Owner|", {
+      base,
+    });
+    expect(r.errors).toEqual([]);
+    const grid = r.tree.children[0];
+    expect(gridRows([grid.text, ...grid.body]).slice(1)).toMatchObject([
+      { hi: true, selected: false, cells: ["Anna", "Admin"] },
+      { hi: false, selected: true, cells: ["Erik", "Admin"] },
+      { hi: true, selected: true, cells: ["Maja", "Owner"] },
+    ]);
   });
 
   it("rejects a row changed twice in one patch", () => {

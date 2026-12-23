@@ -1,3 +1,4 @@
+import { bordered, rowCells, rowMarks, SEPARATOR } from "./components/grid";
 import { parseCheck } from "./components/shared";
 import { nearest, parse, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
@@ -87,28 +88,39 @@ function check(tree: SpecNode, errors: ParseError[], variant: boolean): void {
 }
 
 // ---------- grid rows ----------
-const MARKS = /^[>*\s]*/;
-const split = (row: string, pipe: boolean) =>
-  (pipe ? row.replace(/^\|/, "").replace(/\|$/, "").split("|") : row.split(",")).map((c) =>
-    c.trim(),
-  );
-/** A row's key: its first cell that is not a checkbox. */
-function rowKey(row: string, pipe: boolean): string {
-  const cells = split(row.replace(MARKS, ""), pipe);
-  return cells.find((c) => c && !parseCheck(c)) ?? "";
-}
-
 /** Applies a rows: patch to a grid; `lines` are the block's, to name each patch row's line. */
 function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: string[]): void {
   const rows = [grid.text, ...grid.body].filter(Boolean);
   const pipe = [...rows, ...op.body].some((r) => r.includes("|"));
   const sep = pipe ? " | " : ", ";
+  // marks and borders are read as the grid reads them; a grid with no rows yet takes the patch's
+  const border = bordered(rows.length ? rows : op.body);
+  const split = (row: string) => rowCells(rowMarks(row).s, pipe, border);
+  /** A row as text that the grid reads back as these marks and cells. */
+  const join = (marks: string, cells: string[]) => {
+    if (border) return marks + (marks ? " | " : "| ") + cells.join(sep);
+    const text = cells.join(sep);
+    // a first cell that is only a mark stays text when its delimiter touches it
+    if (/^[>*]$/.test(cells[0])) return marks + cells[0] + sep.trim() + text.slice(pipe ? 3 : 2);
+    // and a mark stays a mark when the delimiter after an empty first cell does not
+    return marks + (marks && text.startsWith(",") ? " " : "") + text;
+  };
+  /** A row's key: its first cell that is not a checkbox. */
+  const rowKey = (row: string) => split(row).find((c) => c && !parseCheck(c)) ?? "";
+  /** The header and the rows after it, as the grid has them: without markdown |---| lines. */
+  const real = () => rows.map((row, at) => ({ row, at })).filter(({ row }) => !SEPARATOR.test(row));
   // the header sets the width; a grid with no rows yet takes any
-  const columns = rows.length ? split(rows[0].replace(MARKS, ""), pipe).length : Infinity;
-  const keys = () => rows.slice(1).map((r) => rowKey(r, pipe));
+  const [header] = real();
+  const columns = header ? split(header.row).length : Infinity;
+  const keys = () =>
+    real()
+      .slice(1)
+      .map(({ row }) => rowKey(row));
   /** The row with this key: -1 if none, null if several (an error: which is meant?). */
   const find = (key: string, line: number) => {
-    const hits = keys().flatMap((k, ri) => (k === key ? [ri + 1] : []));
+    const hits = real()
+      .slice(1)
+      .flatMap(({ row, at }) => (rowKey(row) === key ? [at] : []));
     if (hits.length > 1) {
       errors.push({
         line,
@@ -149,17 +161,21 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
       }
       return;
     }
-    const marks = (MARKS.exec(patch) ?? [""])[0].replace(/\s/g, "");
-    let cells = split(patch.replace(MARKS, ""), pipe);
+    // before a table's border, ">|" and "*|" are marks too: the border is not a cell
+    const { hi, selected, s } = rowMarks(patch, border);
+    const marks = (hi ? ">" : "") + (selected ? "*" : "");
+    let cells = rowCells(s, pipe, border);
     const key = cells.find((c) => c && c !== "=" && !parseCheck(c)) ?? "";
     const at = find(key, line);
     if (at === null || twice(key, line)) return;
     // a patch that leaves out the checkbox starts at the key column: of the
     // row it changes or, for a row it adds, of the last row
-    const like = rows[at > 0 ? at : rows.length - 1];
+    const like = at > 0 ? rows[at] : real().pop()?.row;
     let implied = "";
-    if (like && parseCheck(split(like.replace(MARKS, ""), pipe)[0])) {
-      if (cells[0] !== "=" && !parseCheck(cells[0])) {
+    if (like && parseCheck(split(like)[0])) {
+      // an empty first cell in a row as wide as the grid is the checkbox's cell, left empty
+      const full = !cells[0] && cells.length >= columns;
+      if (cells[0] !== "=" && !parseCheck(cells[0]) && !full) {
         cells = [at > 0 ? "=" : "[ ]", ...cells];
         implied = " with its checkbox";
       }
@@ -179,15 +195,15 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
         });
         return;
       }
-      rows.push(marks + cells.join(sep));
+      rows.push(join(marks, cells));
       changed.set(key, line);
       return;
     }
-    const base = split(rows[at].replace(MARKS, ""), pipe);
+    const base = split(rows[at]);
     const merged = base.map((cell, ci) =>
       ci >= cells.length || cells[ci] === "=" ? cell : cells[ci],
     );
-    rows[at] = marks + merged.concat(cells.slice(base.length)).join(sep);
+    rows[at] = join(marks, merged.concat(cells.slice(base.length)));
     changed.set(key, line);
   });
   grid.text = rows[0] ?? "";
