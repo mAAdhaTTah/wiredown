@@ -280,25 +280,43 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
       walk(node, one);
     });
   };
+  // a verb takes the bare id: "#id" is read as the id of the verb's own line
+  /** The ids a verb names, or null with an error for a missing or "#" one. */
+  const targets = (op: SpecNode, at: number): string[] | null => {
+    const list = op.type === "remove" ? op.text.split(",") : [op.text];
+    const ids = list.map((t) => t.trim().replace(/^\^/, "")).filter(Boolean);
+    const hashed = ids.filter((id) => id.startsWith("#")).map((id) => id.slice(1));
+    if (op.id) hashed.push(op.id);
+    for (const id of hashed.filter(Boolean)) {
+      errors.push({ line: at, message: `${op.type}: takes the bare id; write "${id}"` });
+    }
+    // a lone "#" names nothing
+    if (hashed.includes("") || (!ids.length && !hashed.length)) {
+      errors.push({
+        line: at,
+        message: `${op.type}: needs the id of a component in "${baseId}"; its ids are: ${known().join(", ") || "(none)"}`,
+      });
+    }
+    return hashed.length || !ids.length ? null : ids;
+  };
   // changes may be indented under "extends:" or follow it at the same level
   for (const op of [...head.children, ...tree.children.slice(1)]) {
     const at = op.line ?? 0;
+    const ids = DIRECTIVES.has(op.type) && op.type !== "extends" ? targets(op, at) : [];
+    if (!ids) continue;
     switch (op.type) {
       case "extends":
         errors.push({ line: at, message: `"extends:" must be the first line, and only once` });
         break;
       case "remove":
-        for (const id of op.text
-          .split(",")
-          .map((t) => t.trim().replace(/^\^/, ""))
-          .filter(Boolean)) {
+        for (const id of ids) {
           const hit = target(id, at, "remove");
           if (hit) hit.parent.children.splice(hit.parent.children.indexOf(hit.node), 1);
         }
         break;
       case "after":
       case "before": {
-        const hit = target(op.text.replace(/^\^/, ""), at, op.type);
+        const hit = target(ids[0], at, op.type);
         if (!hit) break;
         clash(op.children);
         const i = hit.parent.children.indexOf(hit.node) + (op.type === "after" ? 1 : 0);
@@ -306,7 +324,7 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
         break;
       }
       case "rows": {
-        const hit = target(op.text.replace(/^\^/, ""), at, "rows");
+        const hit = target(ids[0], at, "rows");
         if (!hit) break;
         if (hit.node.type !== "grid") {
           errors.push({
@@ -317,7 +335,7 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
         break;
       }
       case "replace": {
-        const hit = target(op.text.replace(/^\^/, ""), at, "replace");
+        const hit = target(ids[0], at, "replace");
         if (!hit) break;
         if (op.children.length !== 1) {
           errors.push({
