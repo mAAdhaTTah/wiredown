@@ -93,6 +93,11 @@ describe("#id shorthand", () => {
     expect(resolve(source).errors).toEqual(errors);
   });
 
+  it("parses as a callback, which passes an index after the source", () => {
+    const errors = [{ line: 2, message: 'the id "same" is used twice; first used on line 1' }];
+    expect(["box #same\n  button: Invite #same"].map(parse)[0].errors).toEqual(errors);
+  });
+
   const lookup = () => "box #panel\n  button: Invite #invite\n  grid #members\n  Name | Role";
 
   it("supports replacement and bare-id variant verbs", () => {

@@ -183,8 +183,12 @@ export function formatError(e: ParseError): string {
   return `line ${e.line}: ${e.message}`;
 }
 
-/** `lineOf` gives the line to name in a message for a line of the source; that line by default. */
-export function parse(source: string, lineOf = (line: number) => line): ParseResult {
+export function parse(source: string): ParseResult {
+  return parseAt(source, (line) => line);
+}
+
+/** parse(), where `lineOf` gives the line to name in a message for a line of the source. */
+export function parseAt(source: string, lineOf: (line: number) => number): ParseResult {
   const root: SpecNode = { type: "root", text: "", body: [], children: [], opts: {} };
   const errors: ParseError[] = [];
   const stack: { node: SpecNode; indent: number }[] = [{ node: root, indent: -1 }];
