@@ -184,6 +184,8 @@ property of the flow step, not the screen.
 - `flow highlight F2 #invite` draws an outline over that element inside F2's
   embed; `flow mark F2 #members 3` draws a numbered badge there. Positions
   come from the layout's box for each `#id`, scaled by the embed's size.
+  A grid with an id also has a box for each row and cell, named by row key
+  and column header: `flow highlight F2 '#members|Erik Lund|Role'`.
 - Each overlay records its screen and `#id`; `flow refresh` moves overlays
   when the screen re-lays out.
 - Screens stay neutral: they carry `#id`s, flows decide what to point at.

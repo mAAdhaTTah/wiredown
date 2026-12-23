@@ -1,6 +1,7 @@
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { checkScreens, layoutScreen, nearest } from "@wiredown/core";
+import { checkScreens, gridKeys, layoutScreen, nearest } from "@wiredown/core";
+import type { SpecNode } from "@wiredown/core";
 import {
   addDecision,
   addHighlight,
@@ -423,6 +424,30 @@ export async function refreshFlowFile(file: string, options: FlowOptions = {}): 
   }
 }
 
+/** Why "grid|row key|column header" names no row or cell of a grid in the tree, if its grid exists. */
+function addressError(tree: SpecNode, target: string): string | undefined {
+  const [id, row, column, ...more] = target.split("|");
+  if (row === undefined) return;
+  const find = (node: SpecNode): SpecNode | undefined =>
+    node.id === id ? node : node.children.map(find).find(Boolean);
+  const grid = find(tree);
+  if (!grid) return;
+  if (grid.type !== "grid") return `#${id} is not a grid, so it has no rows or cells to name`;
+  if (more.length) return `"#${target}" is not "#${id}|row key" or "#${id}|row key|column header"`;
+  const keys = gridKeys(grid);
+  const miss = (kind: string, all: string[], name: string, list: string) => {
+    const hits = all.filter((k) => k === name).length;
+    if (hits > 1) return `"${name}" matches ${hits} ${kind}s in the grid #${id}`;
+    if (hits) return;
+    const guess = nearest(name, all);
+    return `no ${kind} "${name}" in the grid #${id} (${list}: ${all.filter(Boolean).join(", ") || "none"})${guess ? `; did you mean "${guess}"?` : ""}`;
+  };
+  return (
+    miss("row", keys.rows, row, "row keys") ??
+    (column === undefined ? undefined : miss("column", keys.columns, column, "column headers"))
+  );
+}
+
 export async function editOverlay(
   command: "highlight" | "mark",
   file: string,
@@ -435,7 +460,11 @@ export async function editOverlay(
     const original = await fileOp(`cannot read ${file}`, readFile(file, "utf8"));
     const flow = parseEditableFlow(original);
     const [frame, targetArg, label] = args;
-    const target = targetArg.replace(/^#/, "");
+    const target = targetArg
+      .replace(/^#/, "")
+      .split("|")
+      .map((part) => part.trim())
+      .join("|");
     const { path, blockId: screen } = await frameEmbed(file, flow, frame);
     const loaded = await loadScreens(path);
     findingFile = loaded.path;
@@ -445,7 +474,9 @@ export async function editOverlay(
     const rendered = screenElements(layoutScreen(found!.tree));
     const targetBox = rendered.boxes[target];
     if (!targetBox) {
-      const ids = Object.keys(rendered.boxes);
+      const address = addressError(found!.tree, target);
+      if (address) throw new CommandError(`${address} on ^${screen}`);
+      const ids = Object.keys(rendered.boxes).filter((id) => !id.includes("|"));
       const guess = nearest(target, ids);
       throw new CommandError(
         `no component "#${target}" on ^${screen} (ids: ${ids.map((id) => "#" + id).join(", ") || "none"})${guess ? `; did you mean "#${guess}"?` : ""}`,
@@ -693,8 +724,8 @@ const place = (options: FlowOptions) =>
 const ARITY = {
   refresh: [0, 0, "one file"],
   lint: [0, Infinity, "at least one file"],
-  highlight: [2, 0, "a file, a frame and a component id"],
-  mark: [3, 0, "a file, a frame, a component id and a label"],
+  highlight: [2, 0, "a file, a frame and a component id or grid cell"],
+  mark: [3, 0, "a file, a frame, a component id or grid cell, and a label"],
   new: [0, Infinity, "a file"],
   "add-screen": [1, 0, "a file and one screen id"],
   connect: [2, 1, "a file, two nodes and an optional label"],

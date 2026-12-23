@@ -292,7 +292,13 @@ component with the focus colour. `wiredown flow mark <flow> <frame> <#id>
 <label> [--json]` places a filled circle with bound text just outside the
 component's top-left corner, up and left of it by a third of the circle's
 width, so it does not cover what it marks. Quote ids in the shell, for
-example `'#invite'`; bare `invite` also works. These commands read the
+example `'#invite'`; bare `invite` also works. In a grid with an id,
+`'#grid|row key'` names a row and `'#grid|row key|column header'` a cell, as
+in `'#members|Erik Lund|Role'`. The row key is the row's first cell that is
+not a checkbox, as a `rows:` patch keys it and as written (`[Erik Lund]` for
+a link); spaces around `|` are ignored. The header row has no address, and a
+key or header that two rows or columns share names none of them: the error
+lists the grid's row keys or column headers. These commands read the
 screen from the screens file the frame's embed names (see above), without
 changing it; a frame whose embed does not resolve is an error naming the
 frame. An overlay records the id of its frame's image element and joins the
@@ -304,7 +310,7 @@ frame's group, so it moves with the frame. Human output is `F2  highlight  #invi
 { flow, mark: { id, frame, screen, target, label, textId, x, y, width, height } }
 ```
 
-`target` is the component id; mark coordinates are the circle's top-left,
+`target` is the component id or the grid address; mark coordinates are the circle's top-left,
 and `textId` is the id of the label's text element inside the circle.
 Unknown frames, decisions, missing or invalid screens, unknown component ids
 and duplicates exit 1 and leave the file untouched. Errors follow the other
@@ -438,14 +444,15 @@ finding being `{ message, frame?, element? }` (`element` is the element id).
 as stale or wrong, or what is no longer wanted, so a flow is never fixed by
 hand-editing its JSON. Each `<what>` is one of:
 
-| Target                        | Removes                                                                           |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `F2`, `D1`                    | the node, its label or text, its notes and overlays, and our arrows to or from it |
-| `'F1->F2'`                    | every arrow of ours from F1 to F2 (not F2 to F1), with labels                     |
-| `'F2#invite'`                 | the highlight on `#invite`                                                        |
-| `'F2#invite:3'`               | the mark labelled `3` on `#invite`, with its text                                 |
-| `F2:note`, `F2:note:2`        | all of the node's notes, or the second from the top                               |
-| an element id (`--json`/lint) | that element of ours and its bound text; for a copy, the copies pasted with it    |
+| Target                          | Removes                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| `F2`, `D1`                      | the node, its label or text, its notes and overlays, and our arrows to or from it |
+| `'F1->F2'`                      | every arrow of ours from F1 to F2 (not F2 to F1), with labels                     |
+| `'F2#invite'`                   | the highlight on `#invite`                                                        |
+| `'F2#invite:3'`                 | the mark labelled `3` on `#invite`, with its text                                 |
+| `'F2#members\|Erik Lund\|Role'` | the highlight on that grid cell; add `:3` for its mark labelled `3`               |
+| `F2:note`, `F2:note:2`          | all of the node's notes, or the second from the top                               |
+| an element id (`--json`/lint)   | that element of ours and its bound text; for a copy, the copies pasted with it    |
 
 Quote targets with `>` or `#` in the shell. Removing works as Excalidraw
 deletes: elements are marked `isDeleted` with a version bump, their text

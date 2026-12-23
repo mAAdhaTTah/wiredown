@@ -162,6 +162,12 @@ writes `#id`.
   else stays text, so a grid header `# | Name | …`, `Step #3` and `C#` are
   unaffected.
 - Grid rows don't take ids; `rows:` keys rows by their first text cell.
+  Flow overlays name a row or cell the same way: `#members|Erik Lund` and
+  `#members|Erik Lund|Role` (row key, then column header). `|` separates
+  them because no cell can contain it.
+- A grid cell that starts with `*` is selected on its own (`Ks | * 41% |
+  22%`), for state such as a chosen option; `\*` keeps the star as text.
+  There is no cell `>`: the cell a step acts on is a flow highlight.
 - Same collision class as P6: text that ends in `#word` (`Tag #urgent`)
   would become an id. `\#` keeps it as text. Duplicate ids on one screen are
   an error.

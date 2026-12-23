@@ -216,6 +216,8 @@ export interface DrawContext {
   text(x: number, y: number, str: string, size: Size, o?: TextOptions): void;
   draw(node: SpecNode, x: number, y: number, slot?: Slot): Size;
   size(node: SpecNode, slot?: Slot): Size;
+  /** Records a named box inside a component, as layout() does for each #id: a grid's rows and cells. */
+  box(name: string, x: number, y: number, w: number, h: number): void;
   /**
    * Draws children top to bottom. (fill) children are as wide as width,
    * or as the widest child when width is not given.

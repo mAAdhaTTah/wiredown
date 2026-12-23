@@ -1018,17 +1018,14 @@ export function removeFromFlow(
         const d = identity(e);
         return (d?.role === "highlight" || d?.role === "mark") && d.anchor === image.id;
       });
-      const found = all.find((e) => {
+      // matched by its whole name: a grid row's key may itself hold a colon
+      const named = (e: ExcalidrawElementJson) => {
         const d = identity(e)!;
-        return (
-          d.target === name && (label === undefined ? d.role === "highlight" : d.label === label)
-        );
-      });
+        return d.role === "mark" ? `${frame}#${d.target}:${d.label}` : `${frame}#${d.target}`;
+      };
+      const found = all.find((e) => named(e) === target);
       if (!found) {
-        const list = all.map((e) => {
-          const d = identity(e)!;
-          return d.role === "mark" ? `${frame}#${d.target}:${d.label}` : `${frame}#${d.target}`;
-        });
+        const list = all.map(named);
         const what = label === undefined ? `highlight on #${name}` : `mark ${label} on #${name}`;
         throw new FlowError(`${frame} has no ${what} (overlays: ${list.join(", ") || "none"})`);
       }
