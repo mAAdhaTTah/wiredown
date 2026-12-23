@@ -642,13 +642,13 @@ export function addNote(flow: Flow, node: string, text: string): string {
     (p) => identity(p.element)?.role === "note" && !p.far,
   );
   const wrapped = wrap(text, box.w);
-  const top = n.kind === "decision" ? box.y + box.h / 2 + NOTE_GAP : box.y + box.h + NOTE_GAP;
+  const column = noteColumn(n);
   const y = Math.max(
-    top,
+    column.y,
     ...notes.map(({ element: e }) => Number(e.y) + Number(e.height) + NOTE_GAP),
   );
   const note = textElement(
-    n.kind === "decision" ? box.x + box.w + NOTE_GAP : box.x,
+    column.x,
     y,
     wrapped,
     FONT_SIZE,
@@ -660,6 +660,19 @@ export function addNote(flow: Flow, node: string, text: string): string {
   return note.id;
 }
 
+/**
+ * Where a node's notes go: the top-left of its first note, under a frame or
+ * beside a decision. `has` is whether an element is still in that column: no
+ * further sideways than a hand nudge, and not above it.
+ */
+function noteColumn(n: FlowNode) {
+  const b = boxOf(n);
+  const x = n.kind === "decision" ? b.x + b.w + NOTE_GAP : b.x;
+  const y = n.kind === "decision" ? b.y + b.h / 2 + NOTE_GAP : b.y + b.h + NOTE_GAP;
+  const has = (e: ExcalidrawElementJson) =>
+    Math.abs(Number(e.x) - x) <= HAND_NUDGE && Number(e.y) - (y - NOTE_GAP) >= -HAND_NUDGE;
+  return { x, y, has };
+}
 /** Sets a text element's text, re-measured at its own font size. */
 function setText(e: ExcalidrawElementJson, text: string) {
   const size = measurer.measure(text, { fontSize: Number(e.fontSize), fontFamily: 5 });
@@ -704,21 +717,22 @@ function notesOf(flow: Flow, n: FlowNode, at?: number): ExcalidrawElementJson[] 
 }
 /**
  * Replaces the text of a node's `at`th note from the top, wrapped to the
- * node's width as `addNote` wraps it. The note keeps its place; the node's
- * notes under it in its column (within a hand nudge sideways, however far
- * down) move by the change in its height. Returns the note's element id.
+ * node's width as `addNote` wraps it. The note keeps its place. If it is in
+ * the node's note column (`noteColumn`), the node's notes in that column
+ * under it, however far down, move by the change in its height. Returns the
+ * note's element id.
  */
 export function replaceNote(flow: Flow, node: string, at: number, text: string): string {
   const n = findNode(flow, node);
   const [note] = notesOf(flow, n, at);
-  // by where they are, not by nodeAttachments' stack: a removed note leaves
-  // a gap that can put the rest of the stack beyond NOTE_STACK_GAP
-  const under = notesOf(flow, n).filter(
-    (e) =>
-      Number(e.y) > Number(note.y) &&
-      Math.abs(Number(e.x) - Number(note.x)) <= HAND_NUDGE &&
-      !inPersonalGroup(e, n.element),
-  );
+  // by the column, not by nodeAttachments' stack: a removed note leaves a
+  // gap that can put the rest of the stack beyond NOTE_STACK_GAP
+  const column = noteColumn(n);
+  const under = column.has(note)
+    ? notesOf(flow, n).filter(
+        (e) => Number(e.y) > Number(note.y) && column.has(e) && !inPersonalGroup(e, n.element),
+      )
+    : [];
   const height = Number(note.height);
   setText(note, wrap(text, boxOf(n).w, Number(note.fontSize)));
   const grew = Number(note.height) - height;
@@ -733,8 +747,9 @@ export function replaceNote(flow: Flow, node: string, at: number, text: string):
 /** Command positions for our own unambiguous attachments. */
 export function nodeAttachments(flow: Flow, n: FlowNode) {
   const b = boxOf(n);
-  let y = n.kind === "decision" ? b.y + b.h / 2 + NOTE_GAP : b.y + b.h + NOTE_GAP;
-  const x = n.kind === "decision" ? b.x + b.w + NOTE_GAP : b.x;
+  const column = noteColumn(n);
+  const x = column.x;
+  let y = column.y;
   const legacy = flow.elements.filter((e) => {
     const d = identity(e);
     return (
@@ -763,7 +778,7 @@ export function nodeAttachments(flow: Flow, n: FlowNode) {
       const gap = Number(e.y) - (y - NOTE_GAP);
       const far = label
         ? distance > HAND_NUDGE
-        : Math.abs(Number(e.x) - x) > HAND_NUDGE || gap > NOTE_STACK_GAP || gap < -HAND_NUDGE;
+        : !column.has(e) || gap > NOTE_STACK_GAP || gap < -HAND_NUDGE;
       if (!label && !far) y = Number(e.y) + Number(e.height) + NOTE_GAP;
       return [{ element: e, ...want, distance, far }];
     });

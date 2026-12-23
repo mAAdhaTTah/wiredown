@@ -159,6 +159,31 @@ test("replaceNote restacks the notes under it after a tall note above was remove
   expect(third.y).toBe(Number(second.y) + Number(second.height) + 20);
 });
 
+test("replaceNote moves notes nudged apart sideways that are still in the node's column", () => {
+  const flow = build();
+  const [first, second, third] = ["First", "Second", "Third"].map((t) => byText(flow, t));
+  first.x = Number(first.x) - 35;
+  second.x = Number(second.x) + 35;
+  expect(lintFlow(flow, screens)).toEqual([]);
+  const [height, y2, y3] = [Number(first.height), Number(second.y), Number(third.y)];
+  replaceNote(flow, "F2", 1, "one\ntwo\nthree\nfour");
+  const grew = Number(first.height) - height;
+  expect(grew).toBeGreaterThan(0);
+  expect([second.y, third.y]).toEqual([y2 + grew, y3 + grew]);
+  expect(second.y).toBe(Number(first.y) + Number(first.height) + 20);
+  sound(flow);
+});
+
+test("replaceNote on a note dragged above the node's notes moves none of them", () => {
+  const flow = build();
+  const [first, second, third] = ["First", "Second", "Third"].map((t) => byText(flow, t));
+  first.y = Number(first.y) - 500;
+  const [y2, y3] = [second.y, third.y];
+  replaceNote(flow, "F2", 1, "one\ntwo\nthree\nfour");
+  expect(first.text).toBe("one\ntwo\nthree\nfour");
+  expect([second.y, third.y]).toEqual([y2, y3]);
+});
+
 test("retitle refuses a title of several lines", () => {
   const flow = build();
   const before = structuredClone(flow.elements);
