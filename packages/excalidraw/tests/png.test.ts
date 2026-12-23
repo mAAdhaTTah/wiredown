@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { layoutScreen, parse } from "@wiredown/core";
+import { EXCALIFONT, EXCALIFONT_FAMILY, fontMeasurer, layoutScreen, parse } from "@wiredown/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SCREEN_INSET } from "../src/flow-edit";
 import { FLOW_MARGIN } from "../src/flow-render";
 import { addScreen, newFlow, screenElements } from "../src/index";
 import { BACKGROUND, renderFlowSvg, renderScreenSvg, svgToPng } from "../src/node";
+import { splitMissingGlyphs } from "../src/split-text";
 import { decodePng } from "./png";
 
 const proposal = readFileSync(
@@ -88,6 +89,188 @@ describe("svgToPng", { timeout: 30000 }, () => {
     const inner = Buffer.from(image.split(",")[1], "base64").toString("utf8");
     expect(inner).not.toMatch(/<image/i);
     expect(inner.match(/href\s*=\s*["'](?!#)/gi)).toBeNull();
+  });
+});
+
+// resvg draws a whole text element in a system font when one character is
+// missing from Excalifont, so svgToPng splits such an element into runs. What
+// the missing character looks like depends on the machine and is not tested:
+// only the columns clear of it are compared, with spaces to keep it clear.
+describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
+  const SIZE = 20;
+  const WIDTH = 400;
+  const widthOf = (text: string) =>
+    fontMeasurer(EXCALIFONT).measure(text, { fontSize: SIZE, fontFamily: EXCALIFONT_FAMILY }).w;
+  const textElement = (content: string, anchor: string, x: number, family = "Excalifont, ") =>
+    `<g transform="translate(0 4)"><text x="${x}" y="24" font-family="${family}Xiaolai, sans-serif, Segoe UI Emoji" font-size="${SIZE}px" fill="#1e1e1e" text-anchor="${anchor}" style="white-space: pre;" direction="ltr" dominant-baseline="alphabetic">${content}</text></g>`;
+  const draw = async (content: string, anchor: string, x: number) =>
+    decodePng(
+      (
+        await svgToPng(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} 40" width="${WIDTH}" height="40">` +
+            `${/<defs>[\s\S]*<\/defs>/.exec(svg)![0]}${textElement(content, anchor, x)}</svg>`,
+          { background: "#fff" },
+        )
+      ).png,
+    );
+  type Image = ReturnType<typeof decodePng>;
+  /** The columns from `from` up to `to` that hold ink. */
+  const inked = (image: Image, from = 0, to = image.width) => {
+    const columns: number[] = [];
+    for (let x = from; x < to; x++)
+      for (let y = 0; y < image.height; y++)
+        if (image.pixel(x, y)[0] < 128) {
+          columns.push(x);
+          break;
+        }
+    return columns;
+  };
+  /** How many bytes differ between two images in the columns from `from` up to `to`. */
+  const differing = (a: Image, b: Image, from: number, to: number) => {
+    let count = 0;
+    for (let y = 0; y < Math.min(a.height, b.height); y++)
+      for (let x = from; x < to; x++)
+        for (let c = 0; c < 4; c++) if (a.pixel(x, y)[c] !== b.pixel(x, y)[c]) count++;
+    return count;
+  };
+
+  const BEFORE = "Save & ";
+  const MISSING = "\u2713";
+  const AFTER = "done";
+  const TEXT = `${BEFORE}${MISSING}   ${AFTER}`;
+  const escaped = (text: string) => text.replace("&", "&amp;");
+  const total = widthOf(TEXT);
+
+  it.each([
+    ["start", 40, 40],
+    ["middle", 200, 200 - total / 2],
+    ["end", 360, 360 - total],
+  ])(
+    "draws the rest of a %s-anchored text in Excalifont, where it was laid out",
+    async (anchor, x, start) => {
+      const whole = await draw(escaped(TEXT), anchor, x);
+      // Up to the missing character: the text before it, drawn alone.
+      const before = await draw(escaped(BEFORE.trimEnd()), "start", start);
+      const beforeEnd = Math.ceil(start + widthOf(BEFORE.trimEnd()));
+      expect(inked(before).length).toBeGreaterThan(20);
+      expect(differing(whole, before, 0, beforeEnd)).toBe(0);
+      // Past it: the text after it, drawn alone at its laid-out place.
+      const afterStart = start + total - widthOf(AFTER);
+      const after = await draw(AFTER, "start", afterStart);
+      expect(inked(after).length).toBeGreaterThan(20);
+      expect(differing(whole, after, Math.floor(afterStart), WIDTH)).toBe(0);
+      // So the drawing is no wider than the layout.
+      const ink = inked(whole);
+      expect(ink[0]).toBeGreaterThanOrEqual(Math.floor(start) - 1);
+      expect(ink.at(-1)).toBeLessThanOrEqual(Math.ceil(start + total) + 1);
+    },
+  );
+
+  it("splits text inside a flow's screen images", async () => {
+    const shot = async (text: string) => {
+      const drawn = screenElements(layoutScreen(parse(`text: ${text}`).tree));
+      const flow = newFlow();
+      addScreen(flow, { screenId: "s", title: "s", path: "screens", size: drawn });
+      flow.elements = flow.elements.filter((e) => e.type === "image");
+      const rendered = await renderFlowSvg(flow, () => drawn.elements);
+      const { png } = await svgToPng(rendered.svg, { background: "#fff", inline: rendered.inline });
+      return { image: decodePng(png), x: Number(drawn.elements.find((e) => e.type === "text")!.x) };
+    };
+    const [marked, plain] = [await shot(`Save ${MISSING}`), await shot("Save")];
+    const end = Math.ceil(
+      FLOW_MARGIN +
+        SCREEN_INSET.x +
+        plain.x +
+        fontMeasurer(EXCALIFONT).measure("Save", { fontSize: 16, fontFamily: EXCALIFONT_FAMILY }).w,
+    );
+    expect(marked.x).toBe(plain.x);
+    expect(inked(plain.image, 0, end).length).toBeGreaterThan(20);
+    expect(differing(marked.image, plain.image, 0, end)).toBe(0);
+  });
+
+  it("leaves text it has no reason to split exactly as it was", () => {
+    // every character in Excalifont, as in the proposal's screen
+    expect(svg).toContain("<text ");
+    expect(splitMissingGlyphs(svg)).toBe(svg);
+    for (const unsplit of [
+      textElement("caf\u00e9 &amp; &lt;b&gt; \u2026", "middle", 200),
+      // another font: resvg's fallback is all there is
+      textElement(MISSING, "start", 0, ""),
+      textElement(MISSING, "start", 0, "Excalifont-Alt, "),
+      // an anchor that is not one
+      textElement(MISSING, "constructor", 0),
+      // right-to-left text is not laid out from the left
+      textElement(MISSING, "start", 0).replace("ltr", "rtl"),
+      // positions this does not understand
+      textElement(MISSING, "start", 0).replace('x="0"', 'x="0 10"'),
+      textElement(`<tspan>${MISSING}</tspan>`, "start", 0),
+      // attributes written another way, or with values that are not numbers
+      textElement(MISSING, "start", 34).replace('x="34"', "x='34'"),
+      textElement(MISSING, "start", 34).replace('x="34"', 'x = "34"'),
+      textElement(MISSING, "start", 0).replace('x="0"', 'x="1.2.3"'),
+      textElement(MISSING, "start", 0).replace('x="0"', 'x=""'),
+      textElement(MISSING, "start", 0).replace('"20px"', '"1.2.3px"'),
+      textElement(MISSING, "start", 0).replace('"20px"', '"0px"'),
+    ])
+      expect(splitMissingGlyphs(unsplit)).toBe(unsplit);
+  });
+
+  const runsOf = (split: string) =>
+    [...split.matchAll(/<text x="([^"]*)"[^>]*>([^<]*)<\/text>/g)].map((run) => ({
+      x: Number(run[1]),
+      text: run[2],
+    }));
+
+  // A combining mark or an emoji sequence drawn apart from its base, in
+  // another font, is no longer the character that was written.
+  it("keeps a character's code points together, all in the fallback if one is missing", () => {
+    const runs = (text: string) => runsOf(splitMissingGlyphs(textElement(text, "start", 0)));
+    // U+0323 is missing, so its base goes with it
+    expect(runs("a\u0323b").map((run) => run.text)).toEqual(["a\u0323", "b"]);
+    expect(runs("x 1\ufe0f\u20e3 y").map((run) => run.text)).toEqual(["x ", "1\ufe0f\u20e3", " y"]);
+    // U+0301 is in Excalifont, and stays with its base there
+    expect(runs(`e\u0301${MISSING}`).map((run) => run.text)).toEqual(["e\u0301", MISSING]);
+  });
+
+  it("starts each run where layout measured the text before it", () => {
+    // "Ta" is kerned, also when the a carries a mark Excalifont lacks
+    const text = `Ta\u0323b${MISSING}${MISSING} c${MISSING}`;
+    const runs = runsOf(splitMissingGlyphs(textElement(text, "middle", 200)));
+    expect(runs.map((run) => run.text)).toEqual([
+      "T",
+      "a\u0323",
+      "b",
+      MISSING + MISSING,
+      " c",
+      MISSING,
+    ]);
+    let before = "";
+    for (const run of runs) {
+      // where the run's first code point begins in the whole text
+      const first = String.fromCodePoint(run.text.codePointAt(0)!);
+      const begins = widthOf(before + first) - widthOf(first);
+      expect(run.x).toBeCloseTo(200 - widthOf(text) / 2 + begins, 9);
+      before += run.text;
+    }
+    expect(runs[1].x - runs[0].x).toBeLessThan(widthOf("T") - 1);
+  });
+
+  it("splits a long text of many runs in time linear in its length", () => {
+    const started = performance.now();
+    const split = splitMissingGlyphs(textElement(`a${MISSING}`.repeat(4000), "start", 0));
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(split.match(/<text /g)).toHaveLength(8000);
+  });
+
+  it("splits a text into one element per run, escaped as it was", () => {
+    const split = splitMissingGlyphs(textElement(`a&lt;b ${MISSING}${MISSING} &amp;c`, "end", 100));
+    expect(split.match(/>[^<>]+<\/text>/g)).toEqual([
+      ">a&lt;b </text>",
+      `>${MISSING}${MISSING}</text>`,
+      "> &amp;c</text>",
+    ]);
+    expect(split.match(/text-anchor="[^"]*"/g)).toEqual(Array(3).fill('text-anchor="start"'));
+    expect(split.match(/font-size="20px" fill="#1e1e1e"/g)).toHaveLength(3);
   });
 });
 
