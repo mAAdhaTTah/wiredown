@@ -201,8 +201,62 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
       // positions this does not understand
       textElement(MISSING, "start", 0).replace('x="0"', 'x="0 10"'),
       textElement(`<tspan>${MISSING}</tspan>`, "start", 0),
+      // attributes written another way, or with values that are not numbers
+      textElement(MISSING, "start", 34).replace('x="34"', "x='34'"),
+      textElement(MISSING, "start", 34).replace('x="34"', 'x = "34"'),
+      textElement(MISSING, "start", 0).replace('x="0"', 'x="1.2.3"'),
+      textElement(MISSING, "start", 0).replace('x="0"', 'x=""'),
+      textElement(MISSING, "start", 0).replace('"20px"', '"1.2.3px"'),
+      textElement(MISSING, "start", 0).replace('"20px"', '"0px"'),
     ])
       expect(splitMissingGlyphs(unsplit)).toBe(unsplit);
+  });
+
+  const runsOf = (split: string) =>
+    [...split.matchAll(/<text x="([^"]*)"[^>]*>([^<]*)<\/text>/g)].map((run) => ({
+      x: Number(run[1]),
+      text: run[2],
+    }));
+
+  // A combining mark or an emoji sequence drawn apart from its base, in
+  // another font, is no longer the character that was written.
+  it("keeps a character's code points together, all in the fallback if one is missing", () => {
+    const runs = (text: string) => runsOf(splitMissingGlyphs(textElement(text, "start", 0)));
+    // U+0323 is missing, so its base goes with it
+    expect(runs("a\u0323b").map((run) => run.text)).toEqual(["a\u0323", "b"]);
+    expect(runs("x 1\ufe0f\u20e3 y").map((run) => run.text)).toEqual(["x ", "1\ufe0f\u20e3", " y"]);
+    // U+0301 is in Excalifont, and stays with its base there
+    expect(runs(`e\u0301${MISSING}`).map((run) => run.text)).toEqual(["e\u0301", MISSING]);
+  });
+
+  it("starts each run where layout measured the text before it", () => {
+    // "Ta" is kerned, also when the a carries a mark Excalifont lacks
+    const text = `Ta\u0323b${MISSING}${MISSING} c${MISSING}`;
+    const runs = runsOf(splitMissingGlyphs(textElement(text, "middle", 200)));
+    expect(runs.map((run) => run.text)).toEqual([
+      "T",
+      "a\u0323",
+      "b",
+      MISSING + MISSING,
+      " c",
+      MISSING,
+    ]);
+    let before = "";
+    for (const run of runs) {
+      // where the run's first code point begins in the whole text
+      const first = String.fromCodePoint(run.text.codePointAt(0)!);
+      const begins = widthOf(before + first) - widthOf(first);
+      expect(run.x).toBeCloseTo(200 - widthOf(text) / 2 + begins, 9);
+      before += run.text;
+    }
+    expect(runs[1].x - runs[0].x).toBeLessThan(widthOf("T") - 1);
+  });
+
+  it("splits a long text of many runs in time linear in its length", () => {
+    const started = performance.now();
+    const split = splitMissingGlyphs(textElement(`a${MISSING}`.repeat(4000), "start", 0));
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(split.match(/<text /g)).toHaveLength(8000);
   });
 
   it("splits a text into one element per run, escaped as it was", () => {
