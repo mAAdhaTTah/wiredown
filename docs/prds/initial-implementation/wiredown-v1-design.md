@@ -165,7 +165,7 @@ is the source of truth for the flow; the agent and the person both edit it.
     element id) removes what the commands drew, with what belongs to it,
     and never what a person drew;
   - `flow lint` catches missing screens, stale sizes, overlapping nodes,
-    dangling arrows.
+    dangling arrows, arrows that cross a label or note.
 - **Free-form drawing stays available.** The agent can write Excalidraw
   elements directly for anything the commands don't cover.
 - **Element provenance.** New `customData.wiredown` records carry `v: 1`

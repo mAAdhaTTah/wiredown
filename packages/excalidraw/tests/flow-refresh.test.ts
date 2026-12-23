@@ -20,6 +20,7 @@ import type {
   ExcalidrawElementJson,
   Flow,
   FlowChange,
+  Place,
   ScreenLookup,
   ScreenRef,
   ScreenState,
@@ -752,14 +753,25 @@ test.each([
   settles(flow, screens);
 });
 
-test("freshly built flows of every shape lint clean", () => {
+test("freshly built flows of every shape lint clean but for arrows through labels and notes", () => {
   const screens = lookup({ home, other, grown });
-  for (const [x, y] of [
-    [1000, 50],
-    [-1000, 50],
-    [100, 900],
-    [0, -1000],
-  ]) {
+  // an arrow up or down leaves and enters at the middle of an edge, where a
+  // frame below has its label and a frame above its notes
+  const crossed = (flow: Flow) =>
+    lintFlow(flow, screens).map((f) => f.message.split(";")[0].replace(/note \w+/, "note"));
+  for (const [x, y, crossings] of [
+    [1000, 50, []],
+    [-1000, 50, []],
+    [
+      ...[100, 900],
+      [
+        "arrow F1 -> F2 crosses F2's label",
+        "arrow F1 -> F2 crosses F1's note",
+        "arrow F1 -> F2 crosses F2's label",
+      ],
+    ],
+    [0, -1000, ["arrow F1 -> F2 crosses F1's label", "arrow F1 -> F2 crosses F1's label"]],
+  ] as const) {
     const flow = newFlow();
     add(flow, "home", home);
     add(flow, "grown", grown);
@@ -771,7 +783,7 @@ test("freshly built flows of every shape lint clean", () => {
     connect(flow, "F2", "F1");
     connect(flow, "F1", "F2", { label: "Three" });
     addNote(flow, "F1", "Note");
-    expect(lintFlow(flow, screens)).toEqual([]);
+    expect(crossed(flow)).toEqual(crossings);
     expect(refreshFlow(flow, screens)).toEqual([]);
   }
   const flow = newFlow();
@@ -786,7 +798,8 @@ test("freshly built flows of every shape lint clean", () => {
   add(flow, "grown", grown);
   connect(flow, "F2", "F3");
   connect(flow, "F3", "D1");
-  expect(lintFlow(flow, screens)).toEqual([]);
+  // a decision's note is beside it, where an arrow from its right arrives
+  expect(crossed(flow)).toEqual(["arrow F3 -> D1 crosses D1's note"]);
   expect(refreshFlow(flow, screens)).toEqual([]);
 });
 
@@ -1019,4 +1032,50 @@ test("retained notes precede displaced notes restored in vertical order", () => 
   expect([notes[1], notes[3]]).toEqual(retained);
   expect(notes[0].y).toBe(Number(notes[3].y) + Number(notes[3].height) + 20);
   expect(notes[2].y).toBe(Number(notes[0].y) + Number(notes[0].height) + 20);
+});
+
+test("lint reports arrows that cross a label or note", () => {
+  // issue 54: D1, F1 right of it, F2 below F1, a shorter F3 right of F1
+  const tall: ScreenState = { width: 300, height: 400, boxes: {} };
+  const short: ScreenState = { width: 300, height: 120, boxes: {} };
+  const screens = lookup({ tall, short });
+  const screen = (screenId: string, title: string, size: ScreenState, place?: Place) =>
+    addScreen(flow, { screenId, title, path: "screens", size, ...(place ? { place } : {}) });
+  const flow = newFlow();
+  addDecision(flow, { text: "Any agents?" });
+  screen("tall", "Agents list with filters", tall, { rightOf: "D1" });
+  screen("tall", "Agents list when empty", tall, { below: "F1" });
+  screen("short", "All agents, no filter", short, { rightOf: "F1" });
+  const no = connect(flow, "D1", "F2", { label: "No" });
+  const clear = connect(flow, "F2", "F3", { label: "Clear filter" });
+  const note = addNote(flow, "F3", "Back to all agents");
+  const fix = 'move a node with "wiredown flow move" or bend the arrow in the drawing';
+  expect(lintFlow(flow, screens)).toEqual([
+    { frame: "F2", element: no, message: `arrow D1 -> F2 crosses F2's label; ${fix}` },
+    { frame: "F2", element: clear, message: `arrow F2 -> F3 crosses F2's label; ${fix}` },
+    {
+      frame: "F3",
+      element: clear,
+      message: `arrow F2 -> F3 crosses F3's note ${note}; ${fix}`,
+    },
+  ]);
+  // refresh has nothing to do: where the nodes go is a person's choice
+  expect(refreshFlow(flow, screens)).toEqual([]);
+  // touching a label's edge is not crossing it
+  const row = newFlow();
+  for (const title of ["Agents list with filters", "Agents list when empty"])
+    addScreen(row, { screenId: "tall", title, path: "screens", size: tall });
+  const arrow = byId(row, connect(row, "F1", "F2", { label: "Next" }));
+  addNote(row, "F2", "Back to all agents");
+  expect(lintFlow(row, screens)).toEqual([]);
+  // a person's bend through F2's note is reported like a straight arrow
+  const under = row.elements.find((e) => identity(e)?.role === "note")!;
+  arrow.points = [
+    [0, 0],
+    [Number(under.x) + 5 - Number(arrow.x), Number(under.y) + 5 - Number(arrow.y)],
+    (arrow.points as number[][])[1],
+  ];
+  expect(lintFlow(row, screens).map((f) => f.message)).toEqual([
+    `arrow F1 -> F2 crosses F2's note ${under.id}; ${fix}`,
+  ]);
 });

@@ -276,3 +276,25 @@ test("a hand edit between commands is used and kept", async () => {
     { id: arrow.id, type: "arrow" },
   ]);
 });
+
+test("lint reports an arrow that crosses a label, not a row's arrows", async () => {
+  const dir = await fixture({ "screens.md": BASE });
+  const file = join(dir, "flows/f.excalidraw.md");
+  expect((await run(["flow", "new", file, "team", "team", ...screensIn(dir)])).exitCode).toBe(0);
+  expect(await run(["flow", "lint", file])).toMatchObject({
+    exitCode: 0,
+    stdout: `${file}: 0 errors\n`,
+  });
+  // under F1, F2's label is where the arrow from F1 arrives
+  expect((await run(["flow", "move", file, "F2", "--below", "F1"])).exitCode).toBe(0);
+  const arrow = arrows(await read(file))[0];
+  const message = `arrow F1 -> F2 crosses F2's label; move a node with "wiredown flow move" or bend the arrow in the drawing`;
+  const result = await run(["flow", "lint", file, "--json"]);
+  expect(result.exitCode).toBe(1);
+  expect(JSON.parse(result.stdout)).toEqual({
+    files: [{ file, findings: [{ frame: "F2", element: arrow.id, message }] }],
+  });
+  expect((await run(["flow", "lint", file])).stdout).toBe(
+    `${file}: F2: error: ${message}\n${file}: 1 error\n`,
+  );
+});
