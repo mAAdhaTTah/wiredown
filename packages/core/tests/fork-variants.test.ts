@@ -300,6 +300,103 @@ describe("rows", () => {
     }
   });
 
+  describe("a patched row reads as its patch line would in the grid", () => {
+    const read = (lines: string[]) =>
+      gridRows(lines).map(({ hi, selected, cells }) => ({ hi, selected, cells }));
+    const styles: [string, string, string[]][] = [
+      [
+        "pipes",
+        "Node | Card | Kept",
+        [
+          "Check | Ks | new",
+          "| Ks | new",
+          "> | Ks | new",
+          "* | Ks | new",
+          ">* | Ks | new",
+          ">Check | Ks | new",
+          "> * Check | Ks | new",
+          "*|Ks|new",
+          ">|Ks|new",
+          ">*|Ks|new",
+          "*>|Ks|new",
+          ">>|Ks|new",
+          "**|Ks|new",
+          "| * | new",
+          "[x] | Ks | new",
+          ">[ ] | Ks | new",
+        ],
+      ],
+      [
+        "commas",
+        "Node, Card, Kept",
+        [
+          "Check, Ks, new",
+          ", Ks, new",
+          "> , Ks, new",
+          "* , Ks, new",
+          ">* , Ks, new",
+          "*Check, Ks, new",
+          "*, Ks, new",
+          ">, Ks, new",
+          ">*, Ks, new",
+          "*>, Ks, new",
+        ],
+      ],
+      [
+        "a markdown table",
+        "| Node | Card | Kept |",
+        [
+          "| Check | Ks | new |",
+          "| | Ks | new |",
+          "> | | Ks | new |",
+          "* | Check | Ks | new |",
+          ">* | Check | Ks | new |",
+          "| * | Ks | new |",
+          "| > | Ks | new",
+          "> | * | Ks | new",
+          "Check | Ks | new",
+        ],
+      ],
+    ];
+    describe.each(styles)("with %s", (_, header, patches) => {
+      it.each(patches)("%s", (patch) => {
+        const [, want] = read([header, patch]);
+        expect(want.cells).toHaveLength(3);
+        const patched = (row: string[]) => {
+          const base = ["grid #g", header, ...row].join("\n");
+          const r = run(`extends: base\nrows: g\n  ${patch}`, { base });
+          expect(r.errors).toEqual([]);
+          const grid = r.tree.children[0];
+          return read([grid.text, ...grid.body]);
+        };
+        // added to a grid without the row, then changing the row it names
+        expect(patched([])).toEqual([read([header])[0], want]);
+        expect(patched([patch.replace("new", "old")])).toEqual([read([header])[0], want]);
+      });
+    });
+  });
+
+  it("takes an empty first cell as written, not as a checkbox left out", () => {
+    const base = "grid #g\n[ ] | Name | Role\n[ ] | Anna | Member";
+    const r = run("extends: base\nrows: g\n  | Anna | Admin\n  | Erik | Admin", { base });
+    expect(r.errors).toEqual([]);
+    expect(r.tree.children[0].body).toEqual([" | Anna | Admin", " | Erik | Admin"]);
+  });
+
+  it("reads a mark before a markdown table's border, with or without a space", () => {
+    const base = "grid #g\n| Name | Role |\n|---|---|\n| Anna | Member |\n| Erik | Member |";
+    const r = run("extends: base\nrows: g\n  >|Anna|Admin|\n  *|Erik|Admin|\n  >*|Maja|Owner|", {
+      base,
+    });
+    expect(r.errors).toEqual([]);
+    const grid = r.tree.children[0];
+    expect(gridRows([grid.text, ...grid.body]).slice(1)).toMatchObject([
+      { hi: true, selected: false, cells: ["Anna", "Admin"] },
+      { hi: false, selected: true, cells: ["Erik", "Admin"] },
+      { hi: true, selected: true, cells: ["Maja", "Owner"] },
+    ]);
+  });
+
   it("rejects a row changed twice in one patch", () => {
     const base = "grid #g\n[ ] | Name | Role\n[ ] | Anna | Member\n[ ] | Erik | Member";
     const r = run(

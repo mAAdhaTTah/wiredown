@@ -96,9 +96,15 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
   // marks and borders are read as the grid reads them; a grid with no rows yet takes the patch's
   const border = bordered(rows.length ? rows : op.body);
   const split = (row: string) => rowCells(rowMarks(row).s, pipe, border);
-  /** A row as text, with its border if the grid has them. */
-  const join = (marks: string, cells: string[]) =>
-    marks + (border ? (marks ? " | " : "| ") : "") + cells.join(sep);
+  /** A row as text that the grid reads back as these marks and cells. */
+  const join = (marks: string, cells: string[]) => {
+    if (border) return marks + (marks ? " | " : "| ") + cells.join(sep);
+    const text = cells.join(sep);
+    // a first cell that is only a mark stays text when its delimiter touches it
+    if (/^[>*]$/.test(cells[0])) return marks + cells[0] + sep.trim() + text.slice(pipe ? 3 : 2);
+    // and a mark stays a mark when the delimiter after an empty first cell does not
+    return marks + (marks && text.startsWith(",") ? " " : "") + text;
+  };
   /** A row's key: its first cell that is not a checkbox. */
   const rowKey = (row: string) => split(row).find((c) => c && !parseCheck(c)) ?? "";
   // the header sets the width; a grid with no rows yet takes any
@@ -147,9 +153,10 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
       }
       return;
     }
-    const { hi, selected } = rowMarks(patch);
+    // before a table's border, ">|" and "*|" are marks too: the border is not a cell
+    const { hi, selected, s } = rowMarks(patch, border);
     const marks = (hi ? ">" : "") + (selected ? "*" : "");
-    let cells = split(patch);
+    let cells = rowCells(s, pipe, border);
     const key = cells.find((c) => c && c !== "=" && !parseCheck(c)) ?? "";
     const at = find(key, line);
     if (at === null || twice(key, line)) return;
@@ -158,7 +165,8 @@ function patchRows(grid: SpecNode, op: SpecNode, errors: ParseError[], lines: st
     const like = rows[at > 0 ? at : rows.length - 1];
     let implied = "";
     if (like && parseCheck(split(like)[0])) {
-      if (cells[0] !== "=" && !parseCheck(cells[0])) {
+      // an empty first cell is a cell the patch wrote, not a checkbox it left out
+      if (cells[0] && cells[0] !== "=" && !parseCheck(cells[0])) {
         cells = [at > 0 ? "=" : "[ ]", ...cells];
         implied = " with its checkbox";
       }

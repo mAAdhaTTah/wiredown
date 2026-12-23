@@ -59,17 +59,21 @@ export function rowCells(row: string, pipe: boolean, border: boolean): string[] 
 
 const SEPARATOR = /^\|?\s*:?-{2,}/; // a markdown |---| line
 
-/** A row without its marks: ">" for the row the user is acting on, "*" for a selected row. */
-export function rowMarks(row: string) {
+/**
+ * A row without its marks: ">" for the row the user is acting on, "*" for
+ * a selected row. A mark that is a cell of its own (">|", "*,") is text,
+ * unless `compact` is set.
+ */
+export function rowMarks(row: string, compact = false) {
   let s = row.trim();
+  const mark = (m: string) => s.startsWith(m) && (compact || !/^[|,]/.test(s.slice(1)));
   let selected = false,
     hi = false;
-  // a mark that is a cell of its own (">|", "*,") is text
-  if (s.startsWith(">") && !s.startsWith(">|") && !s.startsWith(">,")) {
+  if (mark(">")) {
     hi = true;
     s = s.slice(1).trim();
   }
-  if (s.startsWith("*") && !s.startsWith("*|") && !s.startsWith("*,")) {
+  if (mark("*")) {
     selected = true;
     s = s.slice(1).trim();
   }
