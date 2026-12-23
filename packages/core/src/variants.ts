@@ -1,6 +1,6 @@
 import { bordered, rowCells, rowMarks, SEPARATOR } from "./components/grid";
 import { parseCheck } from "./components/shared";
-import { nearest, parse, parseOptions } from "./parse";
+import { nearest, parseAt, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
 
 // A variant block draws another screen with a few changes:
@@ -232,7 +232,7 @@ function resolveAt(
   chain: string[],
   own: (line: number) => number,
 ): ParseResult {
-  const { tree, errors } = parse(source, own);
+  const { tree, errors } = parseAt(source, own);
   const baseId = extendsId(source);
   if (!baseId) {
     check(tree, errors, false);

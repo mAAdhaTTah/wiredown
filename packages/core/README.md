@@ -34,10 +34,8 @@ The root export is the whole public API.
 - **Fenced blocks** (`detect`): `FENCE_KEYWORD` (`wiredown`), the info
   string of a fenced code block that holds a spec.
 - **Parsing** (`parse`): `parse(source)` returns `{ tree, errors }`, a
-  `SpecNode` tree and `ParseError`s with 1-based lines. An optional second
-  argument maps a line of the source to the line a message names for it.
-  `formatError(error)` gives `line 3: …`. `nearest(word, known)` is the
-  "did you mean" lookup.
+  `SpecNode` tree and `ParseError`s with 1-based lines. `formatError(error)`
+  gives `line 3: …`. `nearest(word, known)` is the "did you mean" lookup.
 - **Catalog** (`catalog`): `CATALOG`, a `CatalogEntry` for every component
   and variant directive: its node type, keywords, description, a minimal
   `example`, and the flags and number options it takes. `COMMON_FLAGS` are
@@ -85,7 +83,9 @@ The root export is the whole public API.
   tree), and `errors` and `warnings` as `ScreenDiagnostic`s with file
   lines. A line named inside a message is a file line too; with
   `{ blockLines: true }` (a `CheckScreensOptions`) it stays a line of its
-  block, for a host that reports block lines.
+  block, for a host that reports block lines. The exception is
+  `duplicate block id …; first used on line N`: it names another block's
+  `^id` line, so N is a line of the document either way.
 - **Types** (`types`): `SpecNode`, `ParseResult`, `ParseError`, `DrawOp`
   and `Theme`.
 
