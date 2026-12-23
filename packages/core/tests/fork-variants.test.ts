@@ -560,7 +560,7 @@ describe("variant errors", () => {
   it("says a verb takes the bare id when it is written with #", () => {
     const bare = (verb: string, id: string) => ({
       line: 2,
-      message: `${verb}: takes the bare id; write "${id}", not "#${id}"`,
+      message: `${verb}: takes the bare id; write "${id}"`,
     });
     for (const verb of ["replace", "after", "before"]) {
       const r = run(`extends: base\n${verb}: #notice\n  text: New`);
@@ -574,13 +574,17 @@ describe("variant errors", () => {
     expect(run("extends: base\nreplace: \\#notice\n  text: New").errors).toEqual([
       bare("replace", "notice"),
     ]);
+    // (id=...) is the line's own id as well
+    expect(run("extends: base\nreplace: (id=notice)\n  text: New").errors).toEqual([
+      bare("replace", "notice"),
+    ]);
   });
 
   it("removes nothing when one of the ids is written with #", () => {
     const unchanged = run("extends: base").tree;
     const bare = (id: string) => ({
       line: 2,
-      message: `remove: takes the bare id; write "${id}", not "#${id}"`,
+      message: `remove: takes the bare id; write "${id}"`,
     });
     const cases: [string, string[]][] = [
       ["remove: #notice", ["notice"]],
@@ -596,8 +600,12 @@ describe("variant errors", () => {
   });
 
   it("asks for an id when a verb has none", () => {
-    for (const verb of ["replace", "remove", "after", "before", "rows"]) {
-      const r = run(`extends: base\n${verb}:`);
+    const verbs = ["replace", "remove", "after", "before", "rows"];
+    // a lone # names nothing either
+    const lines = [...verbs.map((verb) => `${verb}:`), "replace: #", "replace: \\#"];
+    for (const line of lines) {
+      const verb = line.split(":")[0];
+      const r = run(`extends: base\n${line}`);
       expect(r.errors).toEqual([
         {
           line: 2,

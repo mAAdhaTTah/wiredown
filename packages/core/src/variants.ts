@@ -287,13 +287,11 @@ function resolveAt(source: string, o: ResolveOptions, chain: string[]): ParseRes
     const ids = list.map((t) => t.trim().replace(/^\^/, "")).filter(Boolean);
     const hashed = ids.filter((id) => id.startsWith("#")).map((id) => id.slice(1));
     if (op.id) hashed.push(op.id);
-    for (const id of hashed) {
-      errors.push({
-        line: at,
-        message: `${op.type}: takes the bare id; write "${id}", not "#${id}"`,
-      });
+    for (const id of hashed.filter(Boolean)) {
+      errors.push({ line: at, message: `${op.type}: takes the bare id; write "${id}"` });
     }
-    if (!hashed.length && !ids.length) {
+    // a lone "#" names nothing
+    if (hashed.includes("") || (!ids.length && !hashed.length)) {
       errors.push({
         line: at,
         message: `${op.type}: needs the id of a component in "${baseId}"; its ids are: ${known().join(", ") || "(none)"}`,
