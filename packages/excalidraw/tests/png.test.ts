@@ -196,6 +196,9 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
       textElement("caf\u00e9 &amp; &lt;b&gt; \u2026", "middle", 200),
       // another font: resvg's fallback is all there is
       textElement(MISSING, "start", 0, ""),
+      textElement(MISSING, "start", 0, "Excalifont-Alt, "),
+      // an anchor that is not one
+      textElement(MISSING, "constructor", 0),
       // right-to-left text is not laid out from the left
       textElement(MISSING, "start", 0).replace("ltr", "rtl"),
       // positions this does not understand

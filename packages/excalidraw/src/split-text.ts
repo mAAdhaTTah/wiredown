@@ -45,7 +45,7 @@ export function splitMissingGlyphs(svg: string): string {
     /<text\b((?:\s+[^\s"'<>=/]+="[^"<]*")*)\s*>([^<]*)<\/text>/g,
     (element, attributes: string, content: string) => {
       const attribute = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(attributes)?.[1];
-      if (!/^Excalifont\b/.test(attribute("font-family") ?? "")) return element;
+      if (!/^Excalifont\s*(?:,|$)/.test(attribute("font-family") ?? "")) return element;
       const text = decode(content);
       if (text === undefined) return element;
       const missing = new Set(excalifont.unmeasured(text));
@@ -60,7 +60,7 @@ export function splitMissingGlyphs(svg: string): string {
       const shift = { start: 0, middle: 0.5, end: 1 }[attribute("text-anchor") ?? "start"];
       if (
         !(fontSize > 0 && Number.isFinite(fontSize) && Number.isFinite(x)) ||
-        shift === undefined ||
+        typeof shift !== "number" ||
         (attribute("direction") ?? "ltr") !== "ltr"
       )
         return element;
