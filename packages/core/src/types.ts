@@ -206,8 +206,8 @@ export interface DrawContext {
   /** Colour for strokes and text that don't name one; null means the Style's. */
   ink: string | null;
   /**
-   * Width that grids, alerts and text wrap to; when undefined only an alert
-   * with a width of its own wraps.
+   * Fallback width that grids, alerts and text wrap to when they have no
+   * width of their own; undefined when the host gave none.
    */
   maxW: number | undefined;
   measure(text: string, fontSize?: number): Size;

@@ -48,8 +48,8 @@ export interface LayoutEnv {
   style: TextStyle;
   theme?: Theme;
   /**
-   * Width that grids, alerts and text wrap to. Without it only paragraphs
-   * and alerts that have a width of their own wrap.
+   * Fallback width that grids, alerts and text wrap to when they have no
+   * width of their own.
    */
   maxWidth?: number;
 }
