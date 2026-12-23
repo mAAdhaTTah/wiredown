@@ -22,6 +22,10 @@ const GAP = 340,
   DEC_H = 170,
   PAR = 70;
 export const END_GAP = 6;
+// Clear space beside the label of a parallel arrow, and the shortest arrow
+// left when an end stops at a label or note.
+const LABEL_PAD = 16,
+  MIN_ARROW = 24;
 // Captions: 16px, grey, 20px under the frame.
 export const NOTE_GAP = 20;
 const NOTE_COLOR = "#495057",
@@ -494,31 +498,32 @@ export function addDecision(flow: Flow, options: AddDecisionOptions): string {
  * now: right to left when the target is further away sideways than up or
  * down, bottom to top otherwise.
  * Each further arrow between the same pair, in either direction, is offset so
- * they do not overlap: 0, +70, -70, +140, ...
+ * they do not overlap: 0, +70, -70, +140, ..., or further apart when their
+ * labels need it (`arrowGeometry`), which moves the pair's other straight
+ * arrows of ours.
  */
 export function connect(flow: Flow, from: string, to: string, options: ConnectOptions = {}) {
   if (from === to) throw new FlowError(`cannot connect "${from}" to itself`);
   const start = findNode(flow, from),
     end = findNode(flow, to);
   const parallel = arrowsBetween(flow, start.element.id, end.element.id);
+  const before = places(flow, parallel);
   // the first free slot, so a deleted arrow's place is reused before a taken one
   const taken = new Set(parallel.map((e) => identity(e)?.slot ?? 0));
   let k = 0;
   while (taken.has(k)) k++;
-  const g = arrowGeometry(start, end, k);
   const keys = nextIndices(flow, options.label ? 2 : 1);
   const arrow: ExcalidrawElementJson = {
-    ...element("arrow", g.x, g.y, g.width, g.height, keys[0], {
+    ...element("arrow", 0, 0, 0, 0, keys[0], {
       role: "arrow",
       from,
       to,
       ...(k ? { slot: k } : {}),
     }),
     roundness: { type: 2 },
-    points: g.points,
     lastCommittedPoint: null,
-    startBinding: { elementId: start.element.id, mode: "orbit", fixedPoint: g.startFixedPoint },
-    endBinding: { elementId: end.element.id, mode: "orbit", fixedPoint: g.endFixedPoint },
+    startBinding: { elementId: start.element.id, mode: "orbit" },
+    endBinding: { elementId: end.element.id, mode: "orbit" },
     startArrowhead: null,
     endArrowhead: "arrow",
     elbowed: false,
@@ -530,12 +535,10 @@ export function connect(flow: Flow, from: string, to: string, options: ConnectOp
   }
   flow.elements.push(arrow);
   if (options.label) {
-    const text = wrap(options.label, LABEL_WIDTH);
-    const size = measurer.measure(text, { fontSize: FONT_SIZE, fontFamily: 5 });
     const label = textElement(
-      g.x + g.points[1][0] / 2 - size.w / 2,
-      g.y + g.points[1][1] / 2 - size.h / 2,
-      text,
+      0,
+      0,
+      wrap(options.label, LABEL_WIDTH),
       FONT_SIZE,
       keys[1],
       { role: "label", from, to },
@@ -544,23 +547,82 @@ export function connect(flow: Flow, from: string, to: string, options: ConnectOp
     arrow.boundElements = [{ type: "text", id: label.id }];
     flow.elements.push(label);
   }
-  if (k) for (const a of [...parallel, arrow]) positionArrowLabel(flow, a, 1 / 3);
+  // its place depends on the pair's labels, its own included
+  setArrow(flow, arrow, arrowGeometry(flow, start, end, k));
+  // a wider label spreads the pair's arrows
+  settle(flow, before);
   return arrow.id;
 }
 
-/** Place the bound text of an arrow of ours along it, measured from the start. */
-export function positionArrowLabel(flow: Flow, arrow: ExcalidrawElementJson, fraction: number) {
-  if (!identity(arrow)) return; // a person's arrow keeps its label where they put it
-  const end = (arrow.points as number[][])[1];
-  for (const label of flow.elements.filter((e) => !e.isDeleted && e.containerId === arrow.id)) {
-    const x = Number(arrow.x) + end[0] * fraction - Number(label.width) / 2;
-    const y = Number(arrow.y) + end[1] * fraction - Number(label.height) / 2;
-    if (label.x !== x || label.y !== y) {
-      Object.assign(label, { x, y });
-      touch(label);
-    }
-  }
+type Geometry = ReturnType<typeof arrowGeometry>;
+/**
+ * Gives an arrow the geometry `g`, and its bound text the arrow's middle,
+ * where Excalidraw draws it. Returns the elements it changed.
+ */
+function setArrow(flow: Flow, arrow: ExcalidrawElementJson, g: Geometry) {
+  Object.assign(arrow, { x: g.x, y: g.y, width: g.width, height: g.height, points: g.points });
+  arrow.startBinding = { ...(arrow.startBinding as object), fixedPoint: g.startFixedPoint };
+  arrow.endBinding = { ...(arrow.endBinding as object), fixedPoint: g.endFixedPoint };
+  const [mx, my] = [g.x + g.points[1][0] / 2, g.y + g.points[1][1] / 2];
+  const labels = flow.elements.filter((e) => {
+    if (e.isDeleted || e.containerId !== arrow.id) return false;
+    const [x, y] = [mx - Number(e.width) / 2, my - Number(e.height) / 2];
+    if (e.x === x && e.y === y) return false;
+    Object.assign(e, { x, y });
+    return true;
+  });
+  return [arrow, ...labels];
 }
+/** Puts an existing straight arrow of ours where `g` says, label included. */
+export function placeArrow(flow: Flow, arrow: ExcalidrawElementJson, g: Geometry) {
+  setArrow(flow, arrow, g).forEach(touch);
+}
+/** How far each end of an arrow is from where `g` puts it: start, then end. */
+export function endOffsets(arrow: ExcalidrawElementJson, g: Geometry) {
+  const points = arrow.points as number[][];
+  return [points[0], points.at(-1)!].map(([px, py], i) =>
+    Math.hypot(
+      Number(arrow.x) + px - (g.x + g.points[i][0]),
+      Number(arrow.y) + py - (g.y + g.points[i][1]),
+    ),
+  );
+}
+/** Where `connect` puts each of `arrows` that is ours, straight and bound to two live nodes. */
+function places(flow: Flow, arrows: ExcalidrawElementJson[]) {
+  const nodes = new Map(flowNodes(flow).map((n) => [n.element.id, n]));
+  return arrows.flatMap((arrow) => {
+    const d = identity(arrow);
+    const [start, end] = (["startBinding", "endBinding"] as const).map((b) =>
+      nodes.get(String((arrow[b] as { elementId?: string } | null)?.elementId)),
+    );
+    if (arrow.isDeleted || d?.role !== "arrow" || !start || !end || start === end) return [];
+    if ((arrow.points as number[][] | undefined)?.length !== 2) return [];
+    return [{ arrow, g: arrowGeometry(flow, start, end, d.slot ?? 0) }];
+  });
+}
+/**
+ * Re-places the arrows whose place is no longer what it was `before`: a
+ * label or note they clear came or went. Other arrows stay, stale or not.
+ */
+function settle(flow: Flow, before: ReturnType<typeof places>) {
+  const was = new Map(before.map((p) => [p.arrow, JSON.stringify(p.g)]));
+  const now = places(
+    flow,
+    before.map((p) => p.arrow),
+  );
+  for (const { arrow, g } of now)
+    if (JSON.stringify(g) !== was.get(arrow)) placeArrow(flow, arrow, g);
+}
+/** Live arrows with an end bound to one of the elements `ids`. */
+const arrowsAt = (flow: Flow, ids: string[]) =>
+  flow.elements.filter(
+    (e) =>
+      e.type === "arrow" &&
+      !e.isDeleted &&
+      (["startBinding", "endBinding"] as const).some((b) =>
+        ids.includes(String((e[b] as { elementId?: string } | null)?.elementId)),
+      ),
+  );
 /** Live arrows bound between two node elements, in either direction, in drawing order. */
 export function arrowsBetween(flow: Flow, a: string, b: string) {
   return flow.elements.filter((e) => {
@@ -571,32 +633,144 @@ export function arrowsBetween(flow: Flow, a: string, b: string) {
     );
   });
 }
+/** Whether the segment from `a` to `b` passes through a box; running along or touching an edge does not. */
+export function crosses([ax, ay]: number[], [bx, by]: number[], r: Rect) {
+  // Liang-Barsky: the stretch of the segment, as fractions of it, inside the box
+  let from = 0,
+    to = 1;
+  for (const [p, d, lo, len] of [
+    [ax, bx - ax, r.x, r.width],
+    [ay, by - ay, r.y, r.height],
+  ]) {
+    if (d === 0) {
+      if (p <= lo || p >= lo + len) return false;
+      continue;
+    }
+    const [t1, t2] = [(lo - p) / d, (lo + len - p) / d];
+    from = Math.max(from, Math.min(t1, t2));
+    to = Math.min(to, Math.max(t1, t2));
+  }
+  return from < to;
+}
 /**
- * The geometry `connect` gives the arrow in `slot` (its place among the
- * arrows between one pair, offset 0, +70, -70, +140, ...) between two nodes
- * as they are now: the arrow's `x`, `y`, `width`, `height`, `points` and its
- * bindings' fixed points.
+ * How far apart the arrows between two nodes are: PAR, or more when their
+ * labels, which Excalidraw centres on each arrow, would not fit side by side
+ * with LABEL_PAD between them (an arrow without a label counts as a line).
  */
-export function arrowGeometry(start: FlowNode, end: FlowNode, slot: number) {
-  const offset = slot === 0 ? 0 : (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * PAR;
-  const g = edgeGeometry(boxOf(start), boxOf(end), offset);
+function laneStep(flow: Flow, start: FlowNode, end: FlowNode, sideways: boolean) {
+  const lanes = new Map<number, number>();
+  for (const a of arrowsBetween(flow, start.element.id, end.element.id)) {
+    if (identity(a)?.role !== "arrow") continue;
+    const size = Math.max(
+      0,
+      ...flow.elements
+        .filter((e) => !e.isDeleted && e.containerId === a.id)
+        .map((e) => Number(sideways ? e.height : e.width)),
+    );
+    const lane = laneOf(identity(a)!.slot ?? 0);
+    lanes.set(lane, Math.max(size, lanes.get(lane) ?? 0));
+  }
+  const sorted = [...lanes].sort(([a], [b]) => a - b);
+  return Math.max(
+    PAR,
+    ...sorted.slice(1).map(([lane, size], i) => {
+      const [before, other] = sorted[i];
+      return ((size + other) / 2 + LABEL_PAD) / (lane - before);
+    }),
+  );
+}
+/** A slot's lane: 0, +1, -1, +2, ... */
+const laneOf = (slot: number) => (slot === 0 ? 0 : (slot % 2 ? 1 : -1) * Math.ceil(slot / 2));
+/**
+ * The geometry `connect` gives the arrow in `slot` (its lane among the
+ * arrows between one pair: 0, +1, -1, +2, ..., `laneStep` apart) between two
+ * nodes as they are now: the arrow's `x`, `y`, `width`, `height`, `points`
+ * and its bindings' fixed points.
+ *
+ * An arrow up or down that would run through a frame's label (above it) or
+ * notes (under it) stops END_GAP short of them instead of at the frame. Its
+ * fixed point then names that point, outside the frame's box, so Excalidraw
+ * keeps the end there.
+ */
+export function arrowGeometry(flow: Flow, start: FlowNode, end: FlowNode, slot: number) {
+  const [a, b] = [boxOf(start), boxOf(end)];
+  const sideways = isSideways(a, b);
+  const g = edgeGeometry(a, b, sideways, laneOf(slot) * laneStep(flow, start, end, sideways));
+  const [s, e] = [
+    [g.sx, g.sy],
+    [g.ex, g.ey],
+  ];
+  // each end, the texts on its side of its frame, and the edge of them it stops at
+  const ends = sideways
+    ? []
+    : [
+        { p: s, other: e, toward: g.dir, ...clearance(flow, start, g.dir > 0), free: false },
+        { p: e, other: s, toward: -g.dir, ...clearance(flow, end, g.dir < 0), free: false },
+      ];
+  // one end moving can bring the line across the other end's texts
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const end of ends) {
+      if (end.free || !end.rects.some((r) => crosses(s, e, r))) continue;
+      // no room between the nodes: lint reports the crossing
+      if ((end.other[1] - end.edge) * end.toward < MIN_ARROW) continue;
+      end.p[1] = end.edge;
+      end.free = moved = true;
+    }
+  }
+  const fixed = (box: Box, [x, y]: number[], free = false) => {
+    const at = [(x - box.x) / box.w, (y - box.y) / box.h];
+    return free ? at : at.map((v) => Math.min(1, Math.max(0, v)));
+  };
   return {
-    x: g.sx,
-    y: g.sy,
-    width: Math.abs(g.ex - g.sx),
-    height: Math.abs(g.ey - g.sy),
+    x: s[0],
+    y: s[1],
+    width: Math.abs(e[0] - s[0]),
+    height: Math.abs(e[1] - s[1]),
     points: [
       [0, 0],
-      [g.ex - g.sx, g.ey - g.sy],
+      [e[0] - s[0], e[1] - s[1]],
     ],
-    startFixedPoint: g.sfp,
-    endFixedPoint: g.efp,
+    startFixedPoint: fixed(a, s, ends[0]?.free),
+    endFixedPoint: fixed(b, e, ends[1]?.free),
   };
 }
-function edgeGeometry(a: Box, b: Box, offset: number) {
+/**
+ * What an arrow leaving a frame through its bottom (`down`) or top has to
+ * clear: its notes, or its label, where refresh would leave them, and the y
+ * END_GAP beyond them.
+ */
+function clearance(flow: Flow, n: FlowNode, down: boolean) {
+  const rects =
+    n.kind === "frame"
+      ? nodeAttachments(flow, n)
+          .filter((p) => (identity(p.element)!.role === "note") === down)
+          .map((p) => ({ ...textRect(p.element), ...(p.far ? { x: p.x, y: p.y } : {}) }))
+      : [];
+  const edge = down
+    ? Math.max(...rects.map((r) => r.y + r.height)) + END_GAP
+    : Math.min(...rects.map((r) => r.y)) - END_GAP;
+  return { rects, edge };
+}
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+const textRect = (e: ExcalidrawElementJson): Rect => ({
+  x: Number(e.x),
+  y: Number(e.y),
+  width: Number(e.width),
+  height: Number(e.height),
+});
+/** Whether two nodes are further apart sideways than up or down, so an arrow joins their sides. */
+function isSideways(a: Box, b: Box) {
   const gap = (lo1: number, len1: number, lo2: number, len2: number) =>
     Math.max(lo2 - (lo1 + len1), lo1 - (lo2 + len2));
-  const sideways = gap(a.x, a.w, b.x, b.w) >= gap(a.y, a.h, b.y, b.h);
+  return gap(a.x, a.w, b.x, b.w) >= gap(a.y, a.h, b.y, b.h);
+}
+function edgeGeometry(a: Box, b: Box, sideways: boolean, offset: number) {
   const centre = (box: Box) => (sideways ? box.x + box.w / 2 : box.y + box.h / 2);
   const dir = centre(b) >= centre(a) ? 1 : -1;
   // keep the offset inside both nodes
@@ -621,11 +795,7 @@ function edgeGeometry(a: Box, b: Box, offset: number) {
     e = [across(b, dir < 0) - dir * END_GAP, along(b)];
   const [sx, sy] = sideways ? s : [s[1], s[0]],
     [ex, ey] = sideways ? e : [e[1], e[0]];
-  const fp = (box: Box, x: number, y: number) => [
-    Math.min(1, Math.max(0, (x - box.x) / box.w)),
-    Math.min(1, Math.max(0, (y - box.y) / box.h)),
-  ];
-  return { sx, sy, ex, ey, sfp: fp(a, sx, sy), efp: fp(b, ex, ey) };
+  return { sx, sy, ex, ey, dir };
 }
 
 /**
@@ -656,7 +826,10 @@ export function addNote(flow: Flow, node: string, text: string): string {
     { role: "note", node, anchor: n.element.id },
     { strokeColor: NOTE_COLOR, groupIds: nodeGroups(flow, n.element) },
   );
+  const before = places(flow, arrowsAt(flow, [n.element.id]));
   flow.elements.push(note);
+  // an arrow leaving the frame downwards now starts under the note
+  settle(flow, before);
   return note.id;
 }
 
@@ -1080,6 +1253,17 @@ export function removeFromFlow(
   };
 
   const removed = targets.map(plan);
+  // arrows that clear a note, or make room for an arrow's label, about to go
+  const at = removed.flatMap((r) => [r.node, r.from, r.to]);
+  const before = places(
+    flow,
+    arrowsAt(
+      flow,
+      flowNodes(flow)
+        .filter((n) => at.includes(n.node))
+        .map((n) => n.element.id),
+    ),
+  );
   const gone = new Set(removed.flatMap((r) => r.elements));
   const names = new Map(flowNodes(flow).map((n) => [n.element.id, n.node]));
   for (const id of gone) {
@@ -1108,5 +1292,6 @@ export function removeFromFlow(
     }
     if (changed) touch(e);
   }
+  settle(flow, before);
   return { removed, unbound };
 }

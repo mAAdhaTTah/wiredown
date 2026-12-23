@@ -8,12 +8,13 @@ import { FlowError } from "./flow";
 import type { EmbedLink, Flow } from "./flow";
 import {
   arrowGeometry,
-  arrowsBetween,
   centredOn,
   claimedNames,
   copyOf,
+  crosses,
   embedSize,
   END_GAP,
+  endOffsets,
   flowFrames,
   flowNodes,
   groupsOf,
@@ -27,7 +28,7 @@ import {
   NOTE_GAP,
   overlayBox,
   pastedCopies,
-  positionArrowLabel,
+  placeArrow,
   touch,
 } from "./flow-edit";
 import type { FlowNode } from "./flow-edit";
@@ -269,25 +270,6 @@ function notesUnder(flow: Flow, anchor: string, old: Rect, now: Rect) {
 /** Whether two boxes share area; touching edges do not. */
 export const intersects = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-/** Whether the segment from `a` to `b` passes through a box; running along or touching an edge does not. */
-function crosses([ax, ay]: number[], [bx, by]: number[], r: Rect) {
-  // Liang-Barsky: the stretch of the segment, as fractions of it, inside the box
-  let from = 0,
-    to = 1;
-  for (const [p, d, lo, len] of [
-    [ax, bx - ax, r.x, r.width],
-    [ay, by - ay, r.y, r.height],
-  ]) {
-    if (d === 0) {
-      if (p <= lo || p >= lo + len) return false;
-      continue;
-    }
-    const [t1, t2] = [(lo - p) / d, (lo + len - p) / d];
-    from = Math.max(from, Math.min(t1, t2));
-    to = Math.min(to, Math.max(t1, t2));
-  }
-  return from < to;
-}
 /** A node and what of ours belongs to it with a box of its own: its label, notes and overlays. */
 export const footprint = (flow: Flow, n: FlowNode) => [
   n.element,
@@ -363,43 +345,38 @@ export function arrowRoutes(flow: Flow): Route[] {
     const start = bound(arrow.startBinding),
       end = bound(arrow.endBinding);
     if (!start || !end || start === end) return [];
-    const geometry = arrowGeometry(start, end, d.slot ?? 0);
+    const geometry = arrowGeometry(flow, start, end, d.slot ?? 0);
     const points = arrow.points as number[][];
-    const [gx, gy] = geometry.points[1];
-    const ends: [FlowNode, number[], number[]][] = [
-      [start, points[0], [0, 0]],
-      [end, points.at(-1)!, [gx, gy]],
+    const offsets = endOffsets(arrow, geometry);
+    const ends: [FlowNode, number[], number][] = [
+      [start, points[0], offsets[0]],
+      [end, points.at(-1)!, offsets[1]],
     ];
     // Excalidraw moves an end bound to a diamond by up to END_GAP when it
     // opens the drawing (onto the tip, or further off a side): an end within
     // 2 × END_GAP of its place still meets its node, unless a frame grew under it
     const missed = ends
-      .filter(([n, [px, py], [wx, wy]]) => {
-        const [x, y] = [num(arrow.x) + px, num(arrow.y) + py];
-        const off = Math.hypot(x - (geometry.x + wx), y - (geometry.y + wy));
-        return off > 2 * END_GAP || insideFrame(n, x, y);
-      })
+      .filter(
+        ([n, [px, py], off]) =>
+          off > 2 * END_GAP || insideFrame(n, num(arrow.x) + px, num(arrow.y) + py),
+      )
       .map(([n]) => n.node);
     return [{ arrow, start, end, geometry, shaped: points.length !== 2, missed }];
   });
 }
 
 /** Puts a straight arrow where `connect` would, in its slot, its label along it. */
-export function reroute(flow: Flow, { arrow, start, end, geometry: g }: Route) {
-  Object.assign(arrow, { x: g.x, y: g.y, width: g.width, height: g.height, points: g.points });
-  arrow.startBinding = { ...(arrow.startBinding as object), fixedPoint: g.startFixedPoint };
-  arrow.endBinding = { ...(arrow.endBinding as object), fixedPoint: g.endFixedPoint };
-  touch(arrow);
-  const pair = arrowsBetween(flow, start.element.id, end.element.id);
-  positionArrowLabel(flow, arrow, pair.length > 1 ? 1 / 3 : 1 / 2);
+export function reroute(flow: Flow, { arrow, geometry }: Route) {
+  placeArrow(flow, arrow, geometry);
 }
 
 /**
  * The nodes an end of an arrow a person bent no longer meets: it is further
- * off the node's box than `connect` or Excalidraw would leave it, or inside a
- * frame's (a frame that grew under it).
+ * off the node's box, and off its label and notes, where `connect` stops an
+ * arrow that would run through them, than `connect` or Excalidraw would leave
+ * it, or inside a frame's (a frame that grew under it).
  */
-export function unmet({ arrow, start, end }: Route): string[] {
+export function unmet(flow: Flow, { arrow, start, end }: Route): string[] {
   const points = arrow.points as number[][];
   const ends: [FlowNode, number[]][] = [
     [start, points[0]],
@@ -408,10 +385,14 @@ export function unmet({ arrow, start, end }: Route): string[] {
   return ends
     .filter(([n, [px, py]]) => {
       const [x, y] = [num(arrow.x) + px, num(arrow.y) + py];
-      const { x: left, y: top, width, height } = rect(n.element);
-      const off = Math.hypot(
-        Math.max(left - x, 0, x - left - width),
-        Math.max(top - y, 0, y - top - height),
+      const off = Math.min(
+        ...[n.element, ...nodeAttachments(flow, n).map((p) => p.element)].map((e) => {
+          const { x: left, y: top, width, height } = rect(e);
+          return Math.hypot(
+            Math.max(left - x, 0, x - left - width),
+            Math.max(top - y, 0, y - top - height),
+          );
+        }),
       );
       return off > 2 * END_GAP || insideFrame(n, x, y);
     })
@@ -468,7 +449,7 @@ export function bindingFailures(elements: ExcalidrawElementJson[]): FlowFinding[
  * name, two nodes whose boxes overlap, overlays that are stale, lost their
  * target or frame, or were drawn for another screen, dangling arrows, bent
  * arrows that no longer meet their node, arrows of ours that run through a
- * label or note, images without an `## Embedded Files` entry, and data from
+ * label or note, labels of our arrows that overlap, images without an `## Embedded Files` entry, and data from
  * a newer wiredown. Never reports style or hand-drawn elements that work.
  */
 export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
@@ -615,7 +596,7 @@ export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
   }
   for (const r of arrowRoutes(flow)) {
     if (!r.missed.length || bindings.some((f) => f.element === r.arrow.id)) continue;
-    const [off] = r.shaped ? unmet(r) : [];
+    const [off] = r.shaped ? unmet(flow, r) : [];
     if (off)
       out.push({
         frame: off,
@@ -652,6 +633,31 @@ export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
           message: `arrow ${r.start.node} -> ${r.end.node} crosses ${named(n, e)}; move a node with "wiredown flow move" or bend the arrow in the drawing`,
         });
   }
+  // labels of our arrows that overlap where Excalidraw draws them: at the
+  // middle of a straight arrow, whatever place the file gives them
+  const labels = arrowRoutes(flow)
+    .filter(
+      (r) => !bindings.some((f) => f.element === r.arrow.id) && !(r.missed.length && !r.shaped),
+    )
+    .flatMap((r) =>
+      flow.elements
+        .filter((e) => !e.isDeleted && identity(e) && e.containerId === r.arrow.id)
+        .map((e) => {
+          const [dx, dy] = (r.arrow.points as number[][])[1];
+          const { width, height } = rect(e);
+          const middle = centredOn(num(r.arrow.x) + dx / 2, num(r.arrow.y) + dy / 2, width, height);
+          return { r, box: r.shaped ? rect(e) : { ...middle, width, height } };
+        }),
+    );
+  labels.forEach(({ r, box }, i) => {
+    const other = labels.slice(0, i).find((l) => intersects(l.box, box));
+    if (other)
+      out.push({
+        frame: r.start.node,
+        element: r.arrow.id,
+        message: `arrow ${r.start.node} -> ${r.end.node}: its label overlaps the label of arrow ${other.r.start.node} -> ${other.r.end.node}; move a node with "wiredown flow move", or remove one arrow and connect it again with a shorter label`,
+      });
+  });
   const entries = new Set(flow.source.fileEntries.map((e) => e.fileId));
   for (const e of flow.elements) {
     const fileId = String(e.fileId);
@@ -754,7 +760,7 @@ export function refreshFlow(flow: Flow, screens: ScreenLookup): FlowChange[] {
       to: end.node,
     };
     if (shaped) {
-      const [off] = unmet(route);
+      const [off] = unmet(flow, route);
       if (off) out.push({ ...change, frame: off, unresolved: bentArrow(off) });
       continue;
     }

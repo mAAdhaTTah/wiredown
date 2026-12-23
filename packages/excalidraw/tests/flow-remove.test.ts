@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { identity } from "../src/flow-edit";
+import { arrowRoutes, reroute } from "../src/flow-refresh";
 import {
   addDecision,
   addHighlight,
@@ -43,6 +44,8 @@ function build() {
   const first = addNote(flow, "F2", "First");
   const second = flow.elements.find((e) => e.text === "Second")!;
   [byId(flow, first).y, second.y] = [second.y, Number(second.y) + 100];
+  // as refresh leaves the arrow that ends under F2's notes
+  for (const r of arrowRoutes(flow)) if (r.missed.length) reroute(flow, r);
   const [f1, f2] = ["F1", "F2"].map((n) => node(flow, n));
   flow.elements.push(
     { id: "rect0001", type: "rectangle", x: -500, y: 0, width: 10, height: 10, version: 1 },
@@ -62,12 +65,9 @@ const role = (flow: Flow, r: string, extra: (e: ExcalidrawElementJson) => boolea
   flow.elements.filter((e) => identity(e)?.role === r && extra(e));
 const deleted = (flow: Flow) => flow.elements.filter((e) => e.isDeleted).map((e) => e.id);
 
-/** The fixture's D1 -> F2 arrow arrives under F2, through its notes; lint reports each. */
-const crossing = (f: { message: string }) =>
-  f.message.startsWith("arrow D1 -> F2 crosses F2's note");
-/** Lint-clean but for that crossing, plugin-clean, and written as it reads. */
+/** Lint-clean, plugin-clean, and written as it reads. */
 function sound(flow: Flow) {
-  expect(lintFlow(flow, screens).filter((f) => !crossing(f))).toEqual([]);
+  expect(lintFlow(flow, screens)).toEqual([]);
   const text = serializeFlow(flow);
   expect(pluginFailures(text)).toEqual([]);
   expect(bindingFailures(text)).toEqual([]);
@@ -281,7 +281,7 @@ test("a pasted copy is a person's: lint names it once, its id removes the paste"
   const flow = build();
   const [label, image] = paste(flow);
   const before = structuredClone(flow.elements);
-  expect(lintFlow(flow, screens).filter((f) => !crossing(f))).toEqual([
+  expect(lintFlow(flow, screens)).toEqual([
     {
       frame: "F2",
       element: image.id,
@@ -317,8 +317,7 @@ test("copies of a note, a highlight and an arrow survive their node's removal", 
   flow.elements.push(...copies);
   for (const n of [f2, node(flow, "F1")])
     (n.boundElements as unknown[]).push({ id: "copyarro", type: "arrow" });
-  const found = lintFlow(flow, screens).filter((f) => !crossing(f));
-  expect(found.map((f) => [f.element, f.message.split(";")[0]])).toEqual([
+  expect(lintFlow(flow, screens).map((f) => [f.element, f.message.split(";")[0]])).toEqual([
     ["copynote", "element copynote is a copy of F2's note"],
     ["copyhigh", "element copyhigh is a copy of F2's highlight"],
     ["copyarro", "element copyarro is a copy of arrow F2 -> F1"],
