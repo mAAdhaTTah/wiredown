@@ -7,8 +7,20 @@ export function contentLines(node: SpecNode): string[] {
   return [node.text, ...node.body].filter(Boolean);
 }
 
+/** Splits on commas outside matched parentheses: "A (b, c), D" is two items. */
+function splitCommas(s: string): string[] {
+  const cuts: number[] = [];
+  const opens: number[] = []; // cuts.length at each "(" not yet closed
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === ",") cuts.push(i);
+    else if (s[i] === "(") opens.push(cuts.length);
+    else if (s[i] === ")") cuts.length = opens.pop() ?? cuts.length;
+  }
+  return [...cuts, s.length].map((end, k) => s.slice(k ? cuts[k - 1] + 1 : 0, end));
+}
+
 export function splitItems(s: string, allowComma = true): string[] {
-  return (s.includes("|") || !allowComma ? s.split("|") : s.split(","))
+  return (s.includes("|") || !allowComma ? s.split("|") : splitCommas(s))
     .map((t) => t.trim())
     .filter((t) => t.length);
 }
