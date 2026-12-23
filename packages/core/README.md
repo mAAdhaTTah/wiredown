@@ -34,8 +34,10 @@ The root export is the whole public API.
 - **Fenced blocks** (`detect`): `FENCE_KEYWORD` (`wiredown`), the info
   string of a fenced code block that holds a spec.
 - **Parsing** (`parse`): `parse(source)` returns `{ tree, errors }`, a
-  `SpecNode` tree and `ParseError`s with 1-based lines. `formatError(error)`
-  gives `line 3: …`. `nearest(word, known)` is the "did you mean" lookup.
+  `SpecNode` tree and `ParseError`s with 1-based lines. An optional second
+  argument maps a line of the source to the line a message names for it.
+  `formatError(error)` gives `line 3: …`. `nearest(word, known)` is the
+  "did you mean" lookup.
 - **Catalog** (`catalog`): `CATALOG`, a `CatalogEntry` for every component
   and variant directive: its node type, keywords, description, a minimal
   `example`, and the flags and number options it takes. `COMMON_FLAGS` are
@@ -49,8 +51,10 @@ The root export is the whole public API.
   block and, when its first line is `extends: <id>`, applies it to the
   screen `lookup(id)` returns. Use `resolve` rather than `parse` for any
   block that may be a variant; its options are a `ResolveOptions`, with
-  `lookup` a `Lookup`, and an optional `lineOf` that maps a base screen's
-  lines for its errors. `extendsId(source)` reads that id;
+  `lookup` a `Lookup`, an optional `lineOf` that maps a base screen's
+  lines for its errors, and an optional `ownLine` that maps the block's own
+  lines where a message names one ("first on line 3"). An error's `line`
+  stays a line of the block. `extendsId(source)` reads that id;
   `serialize(tree)` turns a tree back into spec text.
 - **Screen layout** (`screen`, `layout`): `layoutScreen(tree, options)`
   lays a tree out at origin `0,0` in Excalifont (`EXCALIFONT`, font family
@@ -79,7 +83,9 @@ The root export is the whole public API.
   block, resolving variants against the first block with each id, and
   returns a `CheckScreensResult`: the `CheckedScreen`s (each with its
   tree), and `errors` and `warnings` as `ScreenDiagnostic`s with file
-  lines.
+  lines. A line named inside a message is a file line too; with
+  `{ blockLines: true }` (a `CheckScreensOptions`) it stays a line of its
+  block, for a host that reports block lines.
 - **Types** (`types`): `SpecNode`, `ParseResult`, `ParseError`, `DrawOp`
   and `Theme`.
 
