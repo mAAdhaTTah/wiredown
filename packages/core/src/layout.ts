@@ -47,7 +47,10 @@ export interface LayoutEnv {
   measure: MeasureText;
   style: TextStyle;
   theme?: Theme;
-  /** Width that grids, alerts and text wrap to. Without it nothing wraps. */
+  /**
+   * Width that grids, alerts and text wrap to. Without it only paragraphs
+   * and alerts that have a width of their own wrap.
+   */
   maxWidth?: number;
 }
 
