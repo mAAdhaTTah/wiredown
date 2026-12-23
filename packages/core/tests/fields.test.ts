@@ -163,6 +163,20 @@ describe("commas in items", () => {
     expect(drawn("dropdown: Sweden, Norway*")).toEqual(["Norway"]);
   });
 
+  it("still separate items before an unmatched closing bracket", () => {
+    expect(drawn("dropdown: A, *Happy :)")).toEqual(["Happy :)"]);
+  });
+
+  it("still separate items after an unmatched opening bracket", () => {
+    expect(drawn("buttons: a (b, c")).toEqual(["a (b", "c"]);
+    expect(drawn("buttons: a (b, c (d, e)")).toEqual(["a (b", "c (d, e)"]);
+  });
+
+  it("do not split inside nested brackets", () => {
+    expect(drawn("field: Step | dropdown: *a (b, c (d))")).toEqual(["Step", "a (b, c (d))"]);
+    expect(drawn("buttons: a (b (c, d), e), f")).toEqual(["a (b (c, d), e)", "f"]);
+  });
+
   it("separate items around a bracketed comma", () => {
     expect(drawn("buttons: No (a, b), Yes")).toEqual(["No (a, b)", "Yes"]);
     expect(drawn("tabs: One (a, b), Two")).toEqual(["One (a, b)", "Two"]);
