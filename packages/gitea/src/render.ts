@@ -128,7 +128,8 @@ export function resolveBlocks(blocks: Block[], note: string | undefined): Resolv
   }
   const inFile = checked !== undefined && matched.every(Boolean);
   if (!inFile) {
-    checked = checkScreens(pageMarkdown(blocks));
+    // the page is not a file: its lines mean nothing, so messages name block lines too
+    checked = checkScreens(pageMarkdown(blocks), { blockLines: true });
     matched = checked.screens;
   }
   return blocks.map((_, i) => {

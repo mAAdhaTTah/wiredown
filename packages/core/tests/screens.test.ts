@@ -104,6 +104,64 @@ describe("screens documents", () => {
     ]);
   });
 
+  it("names the file line of a row's first change, past comment lines", () => {
+    const md = [
+      "# Heading",
+      "",
+      block("grid #g\nName | Role\nMaja | Owner"),
+      "",
+      block(
+        "extends: base\nrows: g\n  Maja | Admin\n  // a comment\n  Maja | Member\n  remove Maja",
+        "wide",
+      ),
+    ].join("\n");
+    expect(checkScreens(md).errors).toEqual([
+      { line: 15, message: 'rows: "Maja" is changed twice; first on line 13', screen: "wide" },
+      { line: 16, message: 'rows: "Maja" is changed twice; first on line 13', screen: "wide" },
+    ]);
+  });
+
+  it("names the file line of an id's first use", () => {
+    const md = `# Heading\n\n${block("box #same\n  button: Invite #same")}`;
+    expect(checkScreens(md).errors).toEqual([
+      { line: 5, message: 'the id "same" is used twice; first used on line 4', screen: "base" },
+    ]);
+  });
+
+  it("names only file lines for these errors in a base, and in a base of a base", () => {
+    const md = [
+      block("box #same\n  button: Invite #same\ngrid #g\nName | Role\nMaja | Owner", "c"),
+      block("extends: c\nrows: g\n  Maja | Admin\n  Maja | Member", "b"),
+      block("extends: b", "a"),
+    ].join("\n\n");
+    const errors = checkScreens(md).errors;
+    const twice = 'in "c", line 3: the id "same" is used twice; first used on line 2';
+    const rows = 'rows: "Maja" is changed twice; first on line 13';
+    expect(errors.filter((e) => e.screen === "b")).toEqual([
+      { line: 11, message: twice, screen: "b" },
+      { line: 14, message: rows, screen: "b" },
+    ]);
+    expect(errors.filter((e) => e.screen === "a")).toEqual([
+      { line: 19, message: `in "b", line 11: ${twice}`, screen: "a" },
+      { line: 19, message: `in "b", line 14: ${rows}`, screen: "a" },
+    ]);
+  });
+
+  it("keeps the lines in a message within their block for a host that reports block lines", () => {
+    const md = [
+      block("box #same\n  button: Invite #same\ngrid #g\nName | Role\nMaja | Owner", "c"),
+      block("extends: c\nrows: g\n  Maja | Admin\n  Maja | Member", "b"),
+    ].join("\n\n");
+    expect(checkScreens(md, { blockLines: true }).errors.filter((e) => e.screen === "b")).toEqual([
+      {
+        line: 11,
+        message: 'in "c", line 2: the id "same" is used twice; first used on line 1',
+        screen: "b",
+      },
+      { line: 14, message: 'rows: "Maja" is changed twice; first on line 3', screen: "b" },
+    ]);
+  });
+
   it("resolves a variant of a block id that starts with a digit", () => {
     const md =
       block("text: Code #code\ntext: Kept", "2fa") +
