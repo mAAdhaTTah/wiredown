@@ -12,6 +12,10 @@ wiredown render <file.md> [--screen <id>]... [--out <dir>] [--format svg|png] [-
 wiredown --help | <command> --help | flow <command> --help | --version
 ```
 
+Install it with `npm install --save-dev @wiredown/cli`, or run it once with
+`npx @wiredown/cli`. It needs Node 22.12 or later. The unscoped npm package
+`wiredown` is an unrelated project.
+
 `check` prints its findings on stdout: they are its result. `render` prints
 the files it wrote on stdout and its findings on stderr. With `--json`,
 stdout is one JSON document and stderr is empty.
@@ -168,8 +172,7 @@ any flow has findings (screen warnings don't fail). With `--json`:
 { screens: [<check's per-file objects>], flows: [{ file, findings }] }
 ```
 
-In a GitHub Actions workflow of a repo with screens and flows (while the
-package is private, the registry needs a read token):
+In a GitHub Actions workflow of a repo with screens and flows:
 
 ```yaml
 - uses: actions/checkout@v4

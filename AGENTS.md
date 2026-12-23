@@ -11,6 +11,9 @@
 - Design documents live in `docs/prds/initial-implementation/`; read the
   design and syntax proposal before changing product behavior.
 - Hard-wrap prose Markdown at about 80 columns.
+- A change to a released package (`core`, `excalidraw`, `cli`, `obsidian`)
+  needs a changeset: `pnpm sampo add -p npm/@wiredown/<name> -b <bump> -m
+"<changelog entry>"`. See "Releasing" in the README.
 - Prettier sorts imports; run `pnpm format` rather than ordering by hand.
   `packages/core` is exempt: it keeps the import order of the Sketchdown
   code it was forked from, so fixes can go upstream.

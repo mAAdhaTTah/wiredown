@@ -1,0 +1,90 @@
+name: Release
+
+# Pushes to main either open or refresh the release PR (when changesets are
+# pending) or, once that PR has merged, publish what it versioned. See
+# RELEASING.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push tags and the release branch
+      pull-requests: write # open and update the release PR
+      id-token: write # npm trusted publishing (OIDC)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Open the release PR or publish
+        uses: bruits/sampo/crates/sampo-github-action@cargo-sampo-github-action-v0.25.0
+        with:
+          command: auto
+          npm-args: --provenance
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # One GitHub release per version, on the plain version tag Obsidian and BRAT
+  # expect, carrying the plugin's files. Runs on every push to main and does
+  # nothing unless the version has no release yet, so a failed run can be
+  # re-run.
+  github-release:
+    needs: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the release
+      id-token: write # sign the attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check for an existing release
+        id: release
+        run: |
+          version="$(jq -r .version packages/obsidian/package.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$version" > /dev/null 2>&1; then
+            echo "Release $version already exists, nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: jdx/mise-action@v5
+        if: steps.release.outputs.exists == 'false'
+      - name: Build the Obsidian plugin
+        if: steps.release.outputs.exists == 'false'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter "@wiredown/obsidian..." build
+      - name: Attest the plugin's files
+        if: steps.release.outputs.exists == 'false'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            packages/obsidian/dist/main.js
+            packages/obsidian/dist/manifest.json
+            packages/obsidian/dist/styles.css
+      - name: Create the release
+        if: steps.release.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          gh release create "$VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --generate-notes \
+            packages/obsidian/dist/main.js \
+            packages/obsidian/dist/manifest.json \
+            packages/obsidian/dist/styles.css

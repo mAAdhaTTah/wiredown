@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { check, run } from "../src/index";
@@ -78,7 +79,14 @@ describe("run", () => {
   it("prints help and the version", async () => {
     expect((await run(["--help"])).stdout).toContain("render ");
     expect((await run(["check", "--help"])).stdout).toContain("usage: wiredown check");
-    expect(await run(["--version"])).toEqual({ exitCode: 0, stdout: "0.0.0\n", stderr: "" });
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string;
+    };
+    expect(await run(["--version"])).toEqual({
+      exitCode: 0,
+      stdout: `${pkg.version}\n`,
+      stderr: "",
+    });
   });
 
   it("prints a flow command's own help, and every flow command's usage for flow", async () => {
