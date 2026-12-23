@@ -673,6 +673,9 @@ function setText(e: ExcalidrawElementJson, text: string) {
  */
 export function retitle(flow: Flow, frame: string, title: string): string {
   frameImage(flow, frame);
+  // a second line would run from the label's place down into the image
+  if (/[\r\n]/.test(title))
+    throw new FlowError("a frame's title is one line; this one has a line break");
   const label = nodeAttachments(flow, findNode(flow, frame)).find(
     (p) => identity(p.element)?.role === "label",
   )?.element;
@@ -701,17 +704,21 @@ function notesOf(flow: Flow, n: FlowNode, at?: number): ExcalidrawElementJson[] 
 }
 /**
  * Replaces the text of a node's `at`th note from the top, wrapped to the
- * node's width as `addNote` wraps it. The note keeps its place; the notes
- * stacked under it move by the change in its height. A note a person moved
- * out of the stack moves nothing. Returns the note's element id.
+ * node's width as `addNote` wraps it. The note keeps its place; the node's
+ * notes under it in its column (within a hand nudge sideways, however far
+ * down) move by the change in its height. Returns the note's element id.
  */
 export function replaceNote(flow: Flow, node: string, at: number, text: string): string {
   const n = findNode(flow, node);
   const [note] = notesOf(flow, n, at);
-  const stack = nodeAttachments(flow, n)
-    .filter((p) => identity(p.element)?.role === "note" && !p.far)
-    .map((p) => p.element);
-  const under = stack.includes(note) ? stack.slice(stack.indexOf(note) + 1) : [];
+  // by where they are, not by nodeAttachments' stack: a removed note leaves
+  // a gap that can put the rest of the stack beyond NOTE_STACK_GAP
+  const under = notesOf(flow, n).filter(
+    (e) =>
+      Number(e.y) > Number(note.y) &&
+      Math.abs(Number(e.x) - Number(note.x)) <= HAND_NUDGE &&
+      !inPersonalGroup(e, n.element),
+  );
   const height = Number(note.height);
   setText(note, wrap(text, boxOf(n).w, Number(note.fontSize)));
   const grew = Number(note.height) - height;

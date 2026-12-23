@@ -10,6 +10,7 @@ import {
   lintFlow,
   newFlow,
   parseFlow,
+  removeFromFlow,
   replaceNote,
   retitle,
   serializeFlow,
@@ -141,6 +142,30 @@ test("replaceNote on a decision, and a note a person moved away keeps the others
   replaceNote(flow, "F2", 1, "one two three four five six seven eight nine ten eleven twelve");
   expect(first.text).toContain("\n");
   expect(second.y).toBe(y);
+});
+
+test("replaceNote restacks the notes under it after a tall note above was removed", () => {
+  const flow = newFlow();
+  addScreen(flow, { screenId: "a", title: "Page a", path: "screens", size: home });
+  const tall = Array.from({ length: 13 }, (_, i) => `line ${i}`).join("\n");
+  const [, second, third] = [tall, "Second", "Third"].map((text) =>
+    byId(flow, addNote(flow, "F1", text)),
+  );
+  removeFromFlow(flow, ["F1:note:1"]);
+  const [y, height, below] = [second.y, Number(second.height), Number(third.y)];
+  expect(replaceNote(flow, "F1", 1, "one\ntwo\nthree\nfour")).toBe(second.id);
+  expect(second.y).toBe(y);
+  expect(third.y).toBe(below + Number(second.height) - height);
+  expect(third.y).toBe(Number(second.y) + Number(second.height) + 20);
+});
+
+test("retitle refuses a title of several lines", () => {
+  const flow = build();
+  const before = structuredClone(flow.elements);
+  expect(() => retitle(flow, "F2", "Page\n(Phase 3)")).toThrow(
+    "a frame's title is one line; this one has a line break",
+  );
+  expect(flow.elements).toEqual(before);
 });
 
 test("replaceNote names the notes there are", () => {

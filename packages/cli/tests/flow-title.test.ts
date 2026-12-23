@@ -91,7 +91,31 @@ test("note --replace rewrites a note in place, as a line and as JSON", async () 
   expect(await lint(file)).toMatchObject({ exitCode: 0 });
 });
 
+test("note --replace moves the note under it after a tall first note was removed", async () => {
+  const { file } = await setup();
+  const tall = Array.from({ length: 13 }, (_, i) => `line ${i}`).join("\n");
+  for (const args of [
+    ["remove", file, "F2:note"],
+    ["note", file, "F2", tall],
+    ["note", file, "F2", "Second"],
+    ["note", file, "F2", "Third"],
+    ["remove", file, "F2:note:1"],
+    ["note", file, "F2", "--replace", "1", "one\ntwo\nthree\nfour"],
+  ])
+    expect((await run(["flow", ...args])).exitCode).toBe(0);
+  const flow = await read(file);
+  const [second, third] = ["one\ntwo\nthree\nfour", "Third"].map((text) =>
+    flow.elements.find((e) => e.text === text)!,
+  );
+  expect(third.y).toBe(Number(second.y) + Number(second.height) + 20);
+});
+
 test.each([
+  [
+    "title",
+    ["title", "F1", "Two\nlines"],
+    "a frame's title is one line; this one has a line break",
+  ],
   ["title", ["title", "D1", "No"], "D1 is a decision, not a frame"],
   ["title", ["title", "F9", "No"], 'unknown frame "F9" (frames: F1, F2)'],
   [
