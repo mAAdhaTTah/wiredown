@@ -269,6 +269,25 @@ function notesUnder(flow: Flow, anchor: string, old: Rect, now: Rect) {
 /** Whether two boxes share area; touching edges do not. */
 export const intersects = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** Whether the segment from `a` to `b` passes through a box; running along or touching an edge does not. */
+function crosses([ax, ay]: number[], [bx, by]: number[], r: Rect) {
+  // Liang-Barsky: the stretch of the segment, as fractions of it, inside the box
+  let from = 0,
+    to = 1;
+  for (const [p, d, lo, len] of [
+    [ax, bx - ax, r.x, r.width],
+    [ay, by - ay, r.y, r.height],
+  ]) {
+    if (d === 0) {
+      if (p <= lo || p >= lo + len) return false;
+      continue;
+    }
+    const [t1, t2] = [(lo - p) / d, (lo + len - p) / d];
+    from = Math.max(from, Math.min(t1, t2));
+    to = Math.min(to, Math.max(t1, t2));
+  }
+  return from < to;
+}
 /** A node and what of ours belongs to it with a box of its own: its label, notes and overlays. */
 export const footprint = (flow: Flow, n: FlowNode) => [
   n.element,
@@ -447,9 +466,10 @@ export function bindingFailures(elements: ExcalidrawElementJson[]): FlowFinding[
  * What is broken in a flow given its screens now: frames whose screen is
  * missing or whose embed size or aspect is stale, two nodes claiming one
  * name, two nodes whose boxes overlap, overlays that are stale, lost their
- * target or frame, or were drawn for another screen, dangling arrows, bent arrows that no longer meet their node, images without an `## Embedded Files`
- * entry, and data from a newer wiredown. Never reports style or hand-drawn
- * elements that work.
+ * target or frame, or were drawn for another screen, dangling arrows, bent
+ * arrows that no longer meet their node, arrows of ours that run through a
+ * label or note, images without an `## Embedded Files` entry, and data from
+ * a newer wiredown. Never reports style or hand-drawn elements that work.
  */
 export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
   const out: FlowFinding[] = [];
@@ -608,6 +628,29 @@ export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
       element: r.arrow.id,
       message: `arrow ${r.start.node} -> ${r.end.node} no longer meets ${r.missed[0]}; run "wiredown flow refresh"`,
     });
+  }
+  // each label and note an arrow of ours runs through, its own nodes' included;
+  // not what refresh is about to move, nor the parts of a name two nodes claim
+  const texts = flowNodes(flow)
+    .filter((n) => !ambiguous.has(n.node))
+    .flatMap((n) =>
+      footprint(flow, n)
+        .filter((e) => ["label", "note"].includes(identity(e)!.role) && !far.has(e.id))
+        .map((e) => ({ n, e })),
+    );
+  for (const r of arrowRoutes(flow)) {
+    if (bindings.some((f) => f.element === r.arrow.id) || (r.missed.length && !r.shaped)) continue;
+    const path = (r.arrow.points as number[][]).map(([x, y]) => [
+      num(r.arrow.x) + x,
+      num(r.arrow.y) + y,
+    ]);
+    for (const { n, e } of texts)
+      if (path.some((p, i) => i && crosses(path[i - 1], p, rect(e))))
+        out.push({
+          frame: n.node,
+          element: r.arrow.id,
+          message: `arrow ${r.start.node} -> ${r.end.node} crosses ${named(n, e)}; move a node with "wiredown flow move" or bend the arrow in the drawing`,
+        });
   }
   const entries = new Set(flow.source.fileEntries.map((e) => e.fileId));
   for (const e of flow.elements) {

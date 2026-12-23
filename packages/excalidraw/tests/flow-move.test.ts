@@ -124,7 +124,13 @@ test.each([
   }
   // a person's rectangle, copy of the note and arrow stay exactly as they were
   for (const id of theirs) expect(byId(flow, id)).toEqual(before.get(id));
-  sound(flow, lint);
+  // under D1, F1's arrow to it leaves the middle of F1's top edge, through its label
+  const crossing = {
+    frame: "F1",
+    element: expect.any(String),
+    message: expect.stringMatching(/^arrow F1 -> D1 crosses F1's label;/),
+  };
+  sound(flow, "below" in to ? [...lint, crossing] : lint);
 });
 
 test("our arrows are re-routed as connect places them; a bent one is left and reported", () => {

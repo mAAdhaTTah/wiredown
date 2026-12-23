@@ -199,8 +199,9 @@ The root export renders nothing; SVG export is in the Node entry,
   another screen, notes whose node is gone, notes whose top edge lies inside
   their frame, straight arrows of ours whose ends are more than 12px from where
   `connect` would put them now or inside a frame (Excalidraw moves ends bound
-  to a diamond by up to 6px when it opens the drawing), dangling arrow or text
-  bindings, images without an `## Embedded Files` entry, and data from a newer
+  to a diamond by up to 6px when it opens the drawing), arrows of ours that run
+  through the label or a note of a node (touching an edge does not), dangling
+  arrow or text bindings, images without an `## Embedded Files` entry, and data from a newer
   wiredown. Overlays belong to the frame whose image id their `anchor` records.
 
   `refreshFlow` updates each frame's link size and image size (same top-left and
