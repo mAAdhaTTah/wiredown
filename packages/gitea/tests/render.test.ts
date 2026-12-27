@@ -1,5 +1,12 @@
 import { checkScreens, layoutScreen } from "@wiredown/core";
-import { addScreen, embedSize, newFlow, screenElements, serializeFlow } from "@wiredown/excalidraw";
+import {
+  addScreen,
+  embedSize,
+  newFlow,
+  parseFlow,
+  screenElements,
+  serializeFlow,
+} from "@wiredown/excalidraw";
 import type { ExcalidrawElementJson } from "@wiredown/excalidraw";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Block } from "../src/gitea";
@@ -208,6 +215,27 @@ function flowTarget() {
   document.body.append(element);
   return { element, url: FLOW_URL, root: "http://localhost:3000/me/app/raw/branch/main/" };
 }
+
+it("lists an image that embeds a whole file or a heading as not drawn", async () => {
+  const flow = parseFlow(flowFile([["one", "screens"]]));
+  const image = flow.elements.find((e) => e.type === "image")!;
+  for (const [id, link] of Object.entries({
+    picture: { path: "pic.png" },
+    heading: { path: "notes", heading: "Intro" },
+  })) {
+    flow.elements.push({ ...image, id, fileId: id });
+    flow.embeds.set(id, link);
+  }
+  serve({ [FLOW_URL]: serializeFlow(flow), [SCREENS_URL]: fence("text: One", "one") });
+  const target = flowTarget();
+  await render({ blocks: [], flow: target, theme: "light" }, fakeExport(100, 50), document);
+  expect(
+    target.element.closest(".wiredown-flow")!.querySelector(".wiredown-notice")!.textContent,
+  ).toBe(
+    "Not drawn:[[pic.png]]: only screen blocks (#^id) are drawn here" +
+      "[[notes#Intro]]: only screen blocks (#^id) are drawn here",
+  );
+});
 
 it("draws a flow above the page with each embedded screen as a padded SVG file", async () => {
   serve({ [FLOW_URL]: flowFile(), [SCREENS_URL]: fence("text: One", "one") });

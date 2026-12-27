@@ -163,6 +163,16 @@ describe("local files linked from a drawing's SVG images", { timeout: 30000 }, (
     expect(redPixels((await svgToPng(probes.pattern)).png)).toBe(400);
   });
 
+  it("draws a raster image at the size of its use, not of the drawing", async () => {
+    const half = await svgToPng(`${box}<rect width="10" height="20" fill="red"/></svg>`);
+    const href = `data:image/png;base64,${Buffer.from(half.png).toString("base64")}`;
+    const svg =
+      `${box}<symbol id="s"><image href="${href}" preserveAspectRatio="none" width="100%" height="100%"></image></symbol>` +
+      `<use href="#s" width="10" height="20"/></svg>`;
+    // the red left half of the image, squeezed into the left half of the box
+    expect(redPixels((await svgToPng(svg)).png)).toBe(100);
+  });
+
   it("rejects a drawing's SVG images in a PNG flow render, in any spelling", async () => {
     for (const [name, inner] of Object.entries(probes))
       for (const dataURL of [

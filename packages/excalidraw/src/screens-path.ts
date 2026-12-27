@@ -12,6 +12,13 @@
 // its path from the root or, failing that, by a trailing part of it, as
 // Obsidian links do (`screens`, `checkout/screens`).
 
+/** The image files render draws when an image embeds one whole: `[[pic.png]]`. */
+export const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg)$/i;
+
+/** An embed path as a file name: `.md` is added unless it names a Markdown or image file. */
+const fileName = (embedPath: string) =>
+  /\.md$/i.test(embedPath) || IMAGE_FILE.test(embedPath) ? embedPath : `${embedPath}.md`;
+
 /** Whether an embed path is relative to the flow's directory (`./x`, `../x`). */
 export const isRelativeEmbed = (embedPath: string) => /^\.\.?\//.test(embedPath);
 
@@ -47,9 +54,7 @@ export function embedCandidates(
     (!relative && embedPath.split("/").includes(".."))
   )
     return undefined;
-  const file =
-    embedPath.split("/").map(encodeURIComponent).join("/") +
-    (/\.md$/i.test(embedPath) ? "" : ".md");
+  const file = fileName(embedPath).split("/").map(encodeURIComponent).join("/");
   const flowDir = new URL(".", flowUrl).href;
   const dirs = relative ? [flowDir] : [root];
   if (!relative)
@@ -81,7 +86,7 @@ export async function resolveEmbedPath(
  * for a relative path, else `no ui.md was found in <root>`.
  */
 export function embedNotFound(embedPath: string, flowDir: string, root: string): string {
-  const file = /\.md$/i.test(embedPath) ? embedPath : `${embedPath}.md`;
+  const file = fileName(embedPath);
   return isRelativeEmbed(embedPath)
     ? `no ${file} was found from ${flowDir}`
     : `no ${file} was found in ${root}`;

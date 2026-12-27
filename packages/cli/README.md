@@ -432,6 +432,9 @@ person's copy of our elements is left where it is.
 - a frame whose embed names no screens file, matches several (naming
   them), points outside the flow's root, or whose screen is missing or has
   errors;
+- an image that embeds a whole file or a heading that `render` does not
+  draw: anything but a PNG, JPEG, GIF, WebP or SVG file, or one of those
+  that is not found, matches several or points outside the flow's root;
 - two frames or decisions claiming one name, a copy pasted before elements
   recorded their own id: `F2 is claimed by elements <a> and <b>; remove
 the copy with "wiredown flow remove <flow> <a>" or "wiredown flow remove
@@ -614,8 +617,12 @@ Each frame's screen comes from the screens file its embed names, resolved
 from the flow as the flow commands do. `--screen` is only for screens files.
 Missing or invalid screens, and embeds that name no screens file, are
 reported as `flow lint` words them, one finding per frame or image; nothing
-is drawn in their place. An image that embeds a whole file or a heading
-rather than a screen block is not drawn either, and is reported. In each
+is drawn in their place. An image that embeds a PNG, JPEG, GIF, WebP or SVG
+file whole (`[[pic.png]]`) is drawn from that file, which is found as a
+screens file is and named with its extension. An SVG file is drawn in SVG
+output only; in PNG output it is reported and left out. An image that embeds
+any other file or a heading (`[[notes]]`, `[[notes#Intro]]`) is not drawn,
+and is reported, as is an image file that is not found. In each
 case the image is still written and the command exits 1. Flow JSON is
 `{ file, format, flow: { svg, width, height }, errors, warnings }`. The size is
 rounded to whole pixels, as a screen's is; the SVG keeps Excalidraw's exact

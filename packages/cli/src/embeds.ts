@@ -1,7 +1,8 @@
 // Finding the screens file an embed names, in Node, by @wiredown/excalidraw's
 // rule, within the flow's root. Unlike the browser, Node can list the root,
 // so a path that is not found from the root is matched against the end of
-// every Markdown file's path, and more than one match is an error.
+// every Markdown file's path (every file's, for an image file), and more
+// than one match is an error.
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -10,6 +11,7 @@ import {
   embedNotFound,
   embedPathFor,
   frameImage,
+  IMAGE_FILE,
   isRelativeEmbed,
 } from "@wiredown/excalidraw";
 import type { Flow } from "@wiredown/excalidraw";
@@ -23,7 +25,7 @@ import { CommandError, fileOp } from "./output";
 export interface EmbedRoot {
   url: string;
   flow: string;
-  /** The root's `.md` files, listed on first use and kept for the command. */
+  /** The root's files, listed on first use and kept for the command. */
   files?: Promise<string[]>;
 }
 
@@ -87,29 +89,29 @@ const isFile = (path: string) =>
     () => false,
   );
 
-/** Each `.md` file under `dir`, as a `/`-separated path from it, skipping dot folders and node_modules. */
-async function markdownFiles(dir: string): Promise<string[]> {
+/** Each file under `dir`, as a `/`-separated path from it, skipping dot folders and node_modules. */
+async function filesUnder(dir: string): Promise<string[]> {
   const out: string[] = [];
   // a folder that cannot be read holds no file a reader could use
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (entry.isDirectory()) {
       if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-      for (const path of await markdownFiles(join(dir, entry.name)))
-        out.push(`${entry.name}/${path}`);
-    } else if (/\.md$/i.test(entry.name)) out.push(entry.name);
+      for (const path of await filesUnder(join(dir, entry.name))) out.push(`${entry.name}/${path}`);
+    } else out.push(entry.name);
   }
   return out;
 }
 
-/** Which screens file an embed names, or why there is none. */
+/** Which file an embed names, or why there is none. */
 export type EmbedResolution =
   | { ok: true; path: string; embedPath: string }
   | { ok: false; reason: "missing" | "ambiguous" | "outside"; message: string };
 
 /**
- * The screens file `embedPath` names from the flow (`{ ok: true, path, embedPath }`,
- * with the path to write for it now), or why there is none: `missing`
+ * The screens file `embedPath` names from the flow, or the image file when
+ * it ends in an image extension (`{ ok: true, path, embedPath }`, with the
+ * path to write for it now), or why there is none: `missing`
  * (`no ui.md was found in <root>`), `ambiguous` when several files end with
  * the path (`ui matches several files: <a>, <b>; …`), or `outside` for a
  * path that leaves the root, symlinks included (`ui points outside <root>`).
@@ -130,13 +132,17 @@ export async function resolveEmbed(
   if (!(await isFile(fileURLToPath(url)))) {
     url = undefined;
     if (!isRelativeEmbed(embedPath)) {
-      const link = embedPath.replace(/\.md$/i, "");
-      root.files ??= markdownFiles(fileURLToPath(root.url));
+      // a Markdown file is named without its extension, an image file with it
+      const image = IMAGE_FILE.test(embedPath);
+      const name = (path: string) => (image ? path : path.replace(/\.md$/i, ""));
+      const link = name(embedPath);
+      root.files ??= filesUnder(fileURLToPath(root.url));
       const matches = (await root.files)
-        .filter((path) => {
-          const name = path.replace(/\.md$/i, "");
-          return name === link || name.endsWith("/" + link);
-        })
+        .filter(
+          (path) =>
+            (image || /\.md$/i.test(path)) &&
+            (name(path) === link || name(path).endsWith("/" + link)),
+        )
         .sort();
       if (matches.length > 1)
         return {

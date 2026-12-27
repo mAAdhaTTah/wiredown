@@ -1,12 +1,14 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { checkScreens, layoutScreen } from "@wiredown/core";
 import type { Box, CheckedScreen } from "@wiredown/core";
-import { FlowError, flowFrames, screenElements } from "@wiredown/excalidraw";
+import { fileEmbedProblem, FlowError, flowFrames, screenElements } from "@wiredown/excalidraw";
+import type { Flow } from "@wiredown/excalidraw";
 import { BACKGROUND, renderFlowSvg, renderScreenSvg, svgToPng } from "@wiredown/excalidraw/node";
-import { embeddedScreen, embeddedScreens } from "./flow";
+import { embeddedImages, embeddedScreen, embeddedScreens, missingImage } from "./flow";
 import {
   CommandError,
+  fileOp,
   formatFindings,
   json,
   readSource,
@@ -148,13 +150,61 @@ function renderResult(
   };
 }
 
+const MEDIA_TYPES: Record<string, string> = { jpg: "jpeg", svg: "svg+xml" };
+
+/**
+ * The flow with each image file an image embeds whole (`[[pic.png]]`)
+ * supplied as its data URL. An embed that is not drawn is added to
+ * `problems`: any other file or a heading, an image file that is not found,
+ * and an SVG in PNG output, where resvg would draw the local files it links.
+ */
+async function withImageFiles(
+  file: string,
+  flow: Flow,
+  raster: boolean,
+  problems: [element: string, message: string][],
+): Promise<Flow> {
+  const images = await embeddedImages(file, flow);
+  const urls = new Map<string, string>();
+  const files = { ...flow.files };
+  const elements = [];
+  for (const element of flow.elements) {
+    const id = String(element.fileId);
+    const embed = flow.embeds.get(id);
+    elements.push(element);
+    if (element.isDeleted || element.type !== "image" || !embed || embed.blockId) continue;
+    const type = /[^.]*$/.exec(embed.path)![0].toLowerCase();
+    const problem =
+      fileEmbedProblem(embed, missingImage(images)) ??
+      (raster && type === "svg"
+        ? `embeds [[${embed.path}]], but SVG images are not drawn in PNG output`
+        : undefined);
+    const found = images.get(embed.path);
+    if (problem || !found?.ok) {
+      // an image file that was not found is one of fileEmbedProblem's
+      if (problem) problems.push([element.id, problem]);
+      continue;
+    }
+    const mimeType = `image/${MEDIA_TYPES[type] ?? type}`;
+    if (!urls.has(found.path)) {
+      const bytes = await fileOp(`cannot read the image ${found.path}`, readFile(found.path));
+      urls.set(found.path, `data:${mimeType};base64,${bytes.toString("base64")}`);
+    }
+    files[id] = { id, mimeType, dataURL: urls.get(found.path), created: 1 };
+    elements[elements.length - 1] = { ...element, status: "saved" };
+  }
+  return { ...flow, files, elements };
+}
+
 async function renderFlow(file: string, options: RenderOptions): Promise<Result> {
   if (options.screens?.length) throw new UsageError("--screen cannot be used with a flow");
+  const fileProblems: [element: string, message: string][] = [];
   let flow, screens;
   try {
     flow = parseEditableFlow(await readSource(file), "use");
     // each embed's screens file is the one its path names, from the flow
     screens = await embeddedScreens(file, flow);
+    flow = await withImageFiles(file, flow, options.format === "png", fileProblems);
   } catch (error) {
     // an unreadable flow is exit 2; a drawing we can't use, or a screens file
     // we can't read, is this file's error, as lint reports it
@@ -207,13 +257,7 @@ async function renderFlow(file: string, options: RenderOptions): Promise<Result>
       m.element,
       `embeds [[${m.path}#^${m.blockId}]], but ${embeddedScreen(screens, m).message}`,
     );
-  // the plugin also embeds whole files and headings; render draws only screens
-  for (const e of flow.elements) {
-    const embed = flow.embeds.get(String(e.fileId));
-    if (e.isDeleted || e.type !== "image" || !embed || embed.blockId) continue;
-    const ref = embed.path + (embed.heading ? `#${embed.heading}` : "");
-    problem(e.id, `embeds [[${ref}]], but only screen blocks (#^id) can be rendered`);
-  }
+  for (const [element, message] of fileProblems) problem(element, message);
   const base = join(options.out ?? ".", basename(file, ".excalidraw.md"));
   // Excalidraw sizes a drawing to its elements, fractions included; screens
   // report whole sizes, so a flow does too

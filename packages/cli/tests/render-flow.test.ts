@@ -181,24 +181,76 @@ it("reports a missing hand-made embed as lint does", async () => {
   expect(await readFile(join(dir, "f.svg"), "utf8")).toContain("<svg");
 });
 
-it("reports an image that embeds a whole file or a heading, and still writes the flow", async () => {
-  const dir = await fixture({ "screens.md": BASE });
-  const file = join(dir, "f.excalidraw.md");
+// 1x1 PNG
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+const PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2"/></svg>';
+
+/** A flow of one frame in `dir`, with an extra image per embed link, named by its index. */
+async function flowEmbedding(dir: string, ...links: { path: string; heading?: string }[]) {
+  const file = join(dir, "flows", "f.excalidraw.md");
   await run(["flow", "new", file, "team", ...screensIn(dir)]);
   const flow = parseFlow(await readFile(file, "utf8"));
   const image = flowFrames(flow)[0].element;
-  const copy = (id: string) => ({ ...image, id, fileId: id, customData: undefined, groupIds: [] });
-  flow.elements.push(copy("picture"), copy("heading"));
-  flow.embeds.set("picture", { path: "pic.png" });
-  flow.embeds.set("heading", { path: "notes", heading: "Intro" });
+  links.forEach((link, i) => {
+    const id = `image${i}`;
+    flow.elements.push({ ...image, id, fileId: id, customData: undefined, groupIds: [] });
+    flow.embeds.set(id, link);
+  });
   await writeFile(file, serializeFlow(flow));
+  return file;
+}
+
+it("draws image files an image embeds, found as a screens file is", async () => {
+  const dir = await fixture({ "screens.md": BASE });
+  await mkdir(join(dir, "assets"));
+  await writeFile(join(dir, "assets", "pic.png"), Buffer.from(PNG, "base64"));
+  // by a trailing part of its path, and from the flow's directory
+  const file = await flowEmbedding(dir, { path: "pic.png" }, { path: "./logo.svg" });
+  await writeFile(join(dir, "flows", "logo.svg"), PICTURE);
+  const result = await run(["render", file, "--out", dir]);
+  expect(result.stderr).toBe("");
+  expect(result.exitCode).toBe(0);
+  const svg = await readFile(join(dir, "f.svg"), "utf8");
+  expect(svg).toContain(`data:image/png;base64,${PNG}`);
+  expect(svg).toContain(`data:image/svg+xml;base64,${Buffer.from(PICTURE).toString("base64")}`);
+  expect((await run(["flow", "lint", file])).exitCode).toBe(0);
+  // resvg would draw the local files an SVG links to
+  const png = await run(["render", file, "--out", dir, "--format", "png"]);
+  expect(png.exitCode).toBe(1);
+  expect(png.stderr).toBe(
+    `${file}: error: an image embeds [[./logo.svg]], but SVG images are not drawn in PNG output\n`,
+  );
+  expect((await readFile(join(dir, "f.png"))).subarray(1, 4).toString()).toBe("PNG");
+}, 30000);
+
+it("reports an embed of any other file, a heading or a missing image as lint does, and still writes the flow", async () => {
+  const dir = await fixture({ "screens.md": BASE });
+  for (const folder of ["a", "b"]) {
+    await mkdir(join(dir, folder));
+    await writeFile(join(dir, folder, "dup.png"), "");
+  }
+  const file = await flowEmbedding(
+    dir,
+    { path: "notes" },
+    { path: "notes", heading: "Intro" },
+    { path: "gone.png" },
+    { path: "dup.png" },
+    { path: "../../etc/pic.png" },
+  );
   const result = await run(["render", file, "--out", dir]);
   expect(result.exitCode).toBe(1);
-  const only = "but only screen blocks (#^id) can be rendered";
-  expect(result.stderr).toBe(
-    `${file}: error: an image embeds [[pic.png]], ${only}\n` +
-      `${file}: error: an image embeds [[notes#Intro]], ${only}\n`,
-  );
+  const only =
+    "but only screen blocks (#^id) and PNG, JPEG, GIF, WebP and SVG files can be rendered";
+  const errors =
+    `${file}: error: an image embeds [[notes]], ${only}\n` +
+    `${file}: error: an image embeds [[notes#Intro]], ${only}\n` +
+    `${file}: error: an image embeds [[gone.png]], but no gone.png was found in ${dir}\n` +
+    `${file}: error: an image embeds [[dup.png]], but dup.png matches several files: a/dup.png, b/dup.png; name one by its path from ${dir}\n` +
+    `${file}: error: an image embeds [[../../etc/pic.png]], but ../../etc/pic.png points outside ${dir}\n`;
+  expect(result.stderr).toBe(errors);
+  expect((await run(["flow", "lint", file])).stdout).toBe(`${errors}${file}: 5 errors\n`);
   expect(await readFile(join(dir, "f.svg"), "utf8")).toContain("<svg");
 });
 

@@ -240,7 +240,9 @@ Drawing-supplied image files must use inline `data:` URLs with media type
 `image/png`, `image/jpeg`, `image/gif`, `image/webp`, or `image/svg+xml`
 (case-insensitive, base64 or plain). Other URLs, media types, and missing or
 non-string values are dropped and listed under "Not drawn:"; image elements
-remain as placeholders. Generated screen SVGs are unaffected. SVG data URLs
+remain as placeholders. An image that embeds a whole file or a heading
+(`[[pic.png]]`, `[[notes#Intro]]`) is not drawn and is listed there too; the
+CLI draws image files. Generated screen SVGs are unaffected. SVG data URLs
 remain images inside Excalidraw's SVG export: `pnpm test:gitea` observes no
 external fetch from an SVG's nested external image reference.
 

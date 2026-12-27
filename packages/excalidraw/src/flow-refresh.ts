@@ -31,6 +31,7 @@ import {
   touch,
 } from "./flow-edit";
 import type { FlowNode } from "./flow-edit";
+import { IMAGE_FILE } from "./screens-path";
 
 /** A screen as it renders now: its export size and the box of each `#id`. */
 export interface ScreenState {
@@ -471,7 +472,32 @@ export function bindingFailures(elements: ExcalidrawElementJson[]): FlowFinding[
  * label or note, images without an `## Embedded Files` entry, and data from
  * a newer wiredown. Never reports style or hand-drawn elements that work.
  */
-export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
+/**
+ * Why an image that embeds a whole file or a heading is not drawn, as lint
+ * and render word it after the image's name, or undefined when it is drawn.
+ * Only image files are; `missing` says why one is unavailable (`no pic.png
+ * was found in <root>`), or undefined when it was found.
+ */
+export function fileEmbedProblem(
+  embed: EmbedLink,
+  missing: (path: string) => string | undefined,
+): string | undefined {
+  const ref = `[[${embed.path}${embed.heading ? `#${embed.heading}` : ""}]]`;
+  if (embed.heading || !IMAGE_FILE.test(embed.path))
+    return `embeds ${ref}, but only screen blocks (#^id) and PNG, JPEG, GIF, WebP and SVG files can be rendered`;
+  const why = missing(embed.path);
+  return why && `embeds ${ref}, but ${why}`;
+}
+
+/**
+ * What is broken in a flow. `missingImage` is `fileEmbedProblem`'s lookup,
+ * for the image files its embeds name.
+ */
+export function lintFlow(
+  flow: Flow,
+  screens: ScreenLookup,
+  missingImage: (path: string) => string | undefined = () => undefined,
+): FlowFinding[] {
   const out: FlowFinding[] = [];
   const newer = newerDataVersion(flow);
   if (newer !== undefined)
@@ -559,6 +585,9 @@ export function lintFlow(flow: Flow, screens: ScreenLookup): FlowFinding[] {
         element: image.id,
         message: `an image embeds ${link(embed!.path, embed!.blockId!)}, but ${found.message}`,
       });
+    // a whole file or a heading: render draws only image files
+    const problem = embed && !embed.blockId && fileEmbedProblem(embed, missingImage);
+    if (problem) out.push({ element: image.id, message: `an image ${problem}` });
   }
   const nodeIds = new Set(flowNodes(flow).map((n) => n.element.id));
   for (const e of flow.elements) {

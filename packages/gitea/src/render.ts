@@ -278,6 +278,14 @@ async function renderFlow(
       return want && (embed.width !== want.width || embed.height !== want.height);
     });
     problems.push(...rejected.map(({ id, reason }) => `image file ${id}: ${reason}`));
+    // an image that embeds a whole file or a heading; the CLI draws image files
+    const whole = new Set<string>();
+    for (const element of flow.elements) {
+      const embed = flow.embeds.get(String(element.fileId));
+      if (element.isDeleted || element.type !== "image" || !embed || embed.blockId) continue;
+      whole.add(`[[${embed.path}${embed.heading ? `#${embed.heading}` : ""}]]`);
+    }
+    for (const link of whole) problems.push(`${link}: only screen blocks (#^id) are drawn here`);
     // Excalifont (5) is shipped, Helvetica (2) is a local font, and the
     // site may have added other families' folders (data-fonts).
     const shipped = new Set([2, 5, ...fonts.split(",").map((f) => FAMILIES[f.trim()])]);
