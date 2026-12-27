@@ -232,27 +232,36 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
     expect(runs(`e\u0301${MISSING}`).map((run) => run.text)).toEqual(["e\u0301", MISSING]);
   });
 
-  it("starts each run where layout measured the text before it", () => {
-    // "Ta" is kerned, also when the a carries a mark Excalifont lacks
-    const text = `Ta\u0323b${MISSING}${MISSING} c${MISSING}`;
-    const runs = runsOf(splitMissingGlyphs(textElement(text, "middle", 200)));
-    expect(runs.map((run) => run.text)).toEqual([
-      "T",
-      "a\u0323",
-      "b",
-      MISSING + MISSING,
-      " c",
-      MISSING,
-    ]);
-    let before = "";
-    for (const run of runs) {
-      // where the run's first code point begins in the whole text
-      const first = String.fromCodePoint(run.text.codePointAt(0)!);
-      const begins = widthOf(before + first) - widthOf(first);
-      expect(run.x).toBeCloseTo(200 - widthOf(text) / 2 + begins, 9);
-      before += run.text;
-    }
-    expect(runs[1].x - runs[0].x).toBeLessThan(widthOf("T") - 1);
+  // A fallback font draws a cluster as one character: a mark or a variation
+  // selector takes no room of its own, though layout counted each code point.
+  const FALLBACK = (EXCALIFONT.fallbackAdvance * SIZE) / EXCALIFONT.unitsPerEm;
+  it("gives a fallback character one width, however many code points it has", () => {
+    const runs = (text: string, anchor = "start", x = 0) =>
+      runsOf(splitMissingGlyphs(textElement(text, anchor, x)));
+    // a + U+0323 sits as tight against the b as the precomposed U+1EA1
+    const decomposed = runs("Ta\u0323b c");
+    const precomposed = runs("T\u1ea1b c");
+    expect(decomposed.map((run) => run.text)).toEqual(["T", "a\u0323", "b c"]);
+    expect(precomposed.map((run) => run.text)).toEqual(["T", "\u1ea1", "b c"]);
+    expect(decomposed.map((run) => run.x)).toEqual(precomposed.map((run) => run.x));
+    expect(decomposed[2].x).toBeCloseTo(widthOf("T") + FALLBACK, 9);
+    // a keycap: a digit, a variation selector and an enclosing mark
+    expect(runs("1\ufe0f\u20e3 step")[1]).toEqual({ x: FALLBACK, text: " step" });
+    // two characters, two widths
+    expect(runs(`a\u0323${MISSING}b`)[1].x).toBeCloseTo(2 * FALLBACK, 9);
+  });
+
+  it("centres and right-aligns a text on the width it draws", () => {
+    const text = `a\u0323b${MISSING} 1\ufe0f\u20e3c`;
+    const total = FALLBACK + widthOf("b") + FALLBACK + widthOf(" ") + FALLBACK + widthOf("c");
+    const starts = (anchor: string) =>
+      runsOf(splitMissingGlyphs(textElement(text, anchor, 200))).map((run) => run.x);
+    const offsets = starts("start").map((x) => x - 200);
+    expect(offsets.at(-1)).toBeCloseTo(total - widthOf("c"), 9);
+    starts("middle").forEach((x, i) => expect(x).toBeCloseTo(200 - total / 2 + offsets[i], 9));
+    starts("end").forEach((x, i) => expect(x).toBeCloseTo(200 - total + offsets[i], 9));
+    // narrower than layout, which took each missing code point for a character
+    expect(total).toBeLessThan(widthOf(text));
   });
 
   it("splits a long text of many runs in time linear in its length", () => {

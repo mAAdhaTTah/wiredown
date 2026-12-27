@@ -146,8 +146,11 @@ Characters missing from Excalifont (`check` warns about them, for example
 their look depends on the machine; with no such font, each comes out as an
 empty box. The rest of the text is still drawn in Excalifont where it was
 laid out, but a missing character can be wider than the space laid out for
-it and touch the text after it. Use text Excalifont has when the PNG
-matters.
+it and touch the text after it. A character of several code points (a
+letter with a combining mark, a keycap emoji) takes one character's width,
+so the text after it starts left of where it was laid out. An emoji needs
+an emoji font: without one, `1️⃣` comes out as a plain `1`. Use text
+Excalifont has when the PNG matters.
 
 ## lint
 

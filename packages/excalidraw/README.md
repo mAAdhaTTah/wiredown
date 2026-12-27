@@ -353,11 +353,14 @@ for the font metrics and export path.
   core's metrics. Only that character is then drawn in a system font that
   has it, or as an empty box if none does: its look depends on the machine,
   and it can be wider than the space laid out for it and touch the text
-  after it (`check` warns about these characters). Excalidraw draws images
-  as a `<use>` of a `<symbol>`; resvg sizes those wrongly and draws no text
-  inside nested SVG images, so `svgToPng` inlines into its symbol each SVG
-  image whose data URL is in `inline`, the set `renderFlowSvg` returns for
-  the screens it generated. The SVG output itself is unchanged.
+  after it (`check` warns about these characters). A character is a
+  grapheme cluster and takes one fallback width, where layout counted one
+  for each missing code point, so text after a letter with a combining mark
+  or a keycap emoji starts left of where it was laid out. Excalidraw draws
+  images as a `<use>` of a `<symbol>`; resvg sizes those wrongly and draws
+  no text inside nested SVG images, so `svgToPng` inlines into its symbol
+  each SVG image whose data URL is in `inline`, the set `renderFlowSvg`
+  returns for the screens it generated. The SVG output itself is unchanged.
 
   An SVG image can make resvg read local files (through an image, an
   `feImage`, a pattern), so for PNG output pass `raster: true` to
