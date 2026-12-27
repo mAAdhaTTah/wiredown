@@ -349,19 +349,21 @@ for the font metrics and export path.
   default) for PNGs: without them text falls back to a system font.
   resvg would draw a whole text element in a system font when Excalifont
   lacks one of its characters, so `svgToPng` first splits such an element
-  into one per run of characters Excalifont has and one per character it
-  lacks, each placed by core's metrics. Only that character is then drawn
-  in a system font that has it; if none does it is an empty box or nothing
-  at all, as an emoji is without an emoji font. Its look depends on the
-  machine, and it can be wider than the space laid out for it and touch
-  what follows (`check` warns about these characters). A character is a
-  grapheme cluster and takes one fallback width, where layout counted one
-  for each missing code point, so text after a letter with a combining mark
-  or a keycap emoji starts left of where it was laid out. Excalidraw draws
-  images as a `<use>` of a `<symbol>`; resvg sizes those wrongly and draws
-  no text inside nested SVG images, so `svgToPng` inlines into its symbol
-  each SVG image whose data URL is in `inline`, the set `renderFlowSvg`
-  returns for the screens it generated. The SVG output itself is unchanged.
+  into one per run of characters Excalifont has or lacks, each placed by
+  core's metrics. Only the characters it lacks are then drawn in a system
+  font that has them; if none does, each is an empty box or nothing at all,
+  as an emoji is without an emoji font. A character is a grapheme cluster
+  and takes one fallback width, where layout counted one for each missing
+  code point, so text after a letter with a combining mark or a keycap
+  emoji starts left of where it was laid out. A fallback run is fitted to
+  that width (`textLength`), so it does not run on over the text after it,
+  but its glyphs are narrower or wider than the font draws them, and their
+  look depends on the machine (`check` warns about these characters).
+  Excalidraw draws images as a `<use>` of a `<symbol>`; resvg sizes those
+  wrongly and draws no text inside nested SVG images, so `svgToPng` inlines
+  into its symbol each SVG image whose data URL is in `inline`, the set
+  `renderFlowSvg` returns for the screens it generated. The SVG output
+  itself is unchanged.
 
   An SVG image can make resvg read local files (through an image, an
   `feImage`, a pattern), so for PNG output pass `raster: true` to

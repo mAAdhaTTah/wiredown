@@ -145,12 +145,14 @@ Characters missing from Excalifont (`check` warns about them, for example
 `⋯`, `✓` or `▾`) are drawn in a PNG by a system font that has them, so
 their look depends on the machine; with no such font, each comes out as an
 empty box or as nothing at all. The rest of the text is still drawn in
-Excalifont where it was laid out, but a missing character can be wider than
-the space laid out for it and touch what follows. A character of several
-code points (a letter with a combining mark, a keycap emoji) takes one
-character's width, so the text after it starts left of where it was laid
-out. An emoji needs an emoji font: without one, `1️⃣` comes out as a plain
-`1` and `👩‍💻` as a blank. Use text Excalifont has when the PNG matters.
+Excalifont where it was laid out. The missing characters are fitted into
+the width laid out for them, so they do not run on over the text after them, but
+they can look narrower (or wider) than the font draws them: a `✓` or `☐`
+comes out squeezed. A character of several code points (a letter with a
+combining mark, a keycap emoji) takes one character's width, so the text
+after it starts left of where it was laid out. An emoji needs an emoji
+font: without one, `1️⃣` comes out as a plain `1` and `👩‍💻` as a blank. Use
+text Excalifont has when the PNG matters.
 
 ## lint
 
