@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { identity, overlayBox } from "../src/flow-edit";
+import { crosses, identity, overlayBox } from "../src/flow-edit";
 import {
   addDecision,
   addHighlight,
@@ -1062,7 +1062,7 @@ test("lint reports arrows that cross a label or note", () => {
   expect(lintFlow(close, screens)).toEqual([
     { frame: "F2", element: down, message: `arrow F1 -> F2 crosses F2's label; ${fix}` },
   ]);
-  // touching a label's edge is not crossing it
+  // a row's arrows run clear of every label and note
   const row = newFlow();
   for (const title of ["Agents list with filters", "Agents list when empty"])
     addScreen(row, { screenId: "tall", title, path: "screens", size: tall });
@@ -1079,4 +1079,57 @@ test("lint reports arrows that cross a label or note", () => {
   expect(lintFlow(row, screens).map((f) => f.message)).toEqual([
     `arrow F1 -> F2 crosses F2's note ${bent.id}; ${fix}`,
   ]);
+});
+
+test("a rotated label is crossed where it is drawn, not where its box was", () => {
+  const tall: ScreenState = { width: 300, height: 400, boxes: {} };
+  const screens = lookup({ tall });
+  const flow = newFlow();
+  addScreen(flow, { screenId: "tall", title: "Agents list", path: "screens", size: tall });
+  addScreen(flow, { screenId: "tall", title: "Agents, empty", path: "screens", size: tall });
+  // too close under F1 for the arrow to stop short of F2's label
+  moveNode(flow, "F2", { x: 0, y: Number(image(flow, "F1").height) + 60 });
+  const arrow = byId(flow, connect(flow, "F1", "F2"));
+  const crossings = () => lintFlow(flow, screens).map((f) => f.message.split(";")[0]);
+  expect(crossings()).toEqual(["arrow F1 -> F2 crosses F2's label"]);
+  // a person turns the label a quarter: it now stands left of the arrow
+  const label = flow.elements.find((e) => identity(e)?.anchor === image(flow, "F2").id)!;
+  label.angle = Math.PI / 2;
+  const { x, y } = centre(label);
+  expect(x + Number(label.height) / 2).toBeLessThan(Number(arrow.x));
+  expect(crossings()).toEqual([]);
+  // and an arrow bent through where it stands crosses it
+  arrow.points = [
+    [0, 0],
+    [x - Number(arrow.x), y - Number(arrow.y)],
+    (arrow.points as number[][])[1],
+  ];
+  expect(crossings()).toEqual(["arrow F1 -> F2 crosses F2's label"]);
+});
+
+test("a segment crosses a box only through its inside", () => {
+  const box = { x: 10, y: 20, width: 100, height: 30 };
+  // through it, ending inside it, and wholly inside it
+  expect(crosses([0, 30], [200, 40], box)).toBe(true);
+  expect(crosses([50, 0], [50, 21], box)).toBe(true);
+  expect(crosses([20, 30], [30, 40], box)).toBe(true);
+  // along each edge, on it or past its ends
+  expect(crosses([10, 20], [110, 20], box)).toBe(false);
+  expect(crosses([0, 50], [200, 50], box)).toBe(false);
+  expect(crosses([10, 0], [10, 100], box)).toBe(false);
+  expect(crosses([110, 25], [110, 45], box)).toBe(false);
+  // touching only a corner, passing it or ending on it
+  expect(crosses([0, 30], [20, 10], box)).toBe(false);
+  expect(crosses([120, 60], [110, 50], box)).toBe(false);
+  // ending on an edge from outside, and a point on an edge
+  expect(crosses([50, 0], [50, 20], box)).toBe(false);
+  expect(crosses([50, 20], [50, 20], box)).toBe(false);
+  // one pixel in from an edge or a corner
+  expect(crosses([10, 21], [110, 21], box)).toBe(true);
+  expect(crosses([0, 31], [21, 10], box)).toBe(true);
+  // a quarter turn about its centre (60, 35): it spans x 45..75, y -15..85
+  expect(crosses([0, 30], [40, 30], box, Math.PI / 2)).toBe(false);
+  expect(crosses([90, 30], [200, 30], box, Math.PI / 2)).toBe(false);
+  expect(crosses([60, -30], [60, 0], box, Math.PI / 2)).toBe(true);
+  expect(crosses([0, 80], [200, 80], box, Math.PI / 2)).toBe(true);
 });

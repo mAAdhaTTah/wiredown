@@ -633,8 +633,19 @@ export function arrowsBetween(flow: Flow, a: string, b: string) {
     );
   });
 }
-/** Whether the segment from `a` to `b` passes through a box; running along or touching an edge does not. */
-export function crosses([ax, ay]: number[], [bx, by]: number[], r: Rect) {
+/**
+ * Whether the segment from `a` to `b` passes through the inside of a box
+ * turned by `angle` about its centre, as Excalidraw draws a rotated element.
+ * The boundary is not inside: a segment along an edge, one that touches only
+ * a corner and one that ends on an edge from outside do not cross.
+ */
+export function crosses(a: number[], b: number[], r: Rect, angle = 0) {
+  // the segment in the box's own axes: turned back about the box's centre
+  const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2];
+  const [cos, sin] = [Math.cos(-angle), Math.sin(-angle)];
+  const local = ([x, y]: number[]) =>
+    angle ? [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos] : [x, y];
+  const [[ax, ay], [bx, by]] = [local(a), local(b)];
   // Liang-Barsky: the stretch of the segment, as fractions of it, inside the box
   let from = 0,
     to = 1;

@@ -490,7 +490,8 @@ overlaps F1; …` (touching edges are fine);
   of one of our nodes, its own ends' included, once per arrow and label or
   note: `F4: arrow D1 -> F4 crosses F4's label; move a node with "wiredown
 flow move" or bend the arrow in the drawing`, `F5: arrow F4 -> F5 crosses
-F5's note AbCd1234; …` (touching an edge is fine). `connect` keeps an arrow
+F5's note AbCd1234; …` (touching an edge or a corner is fine; a label or
+  note a person rotated is tested where it is drawn). `connect` keeps an arrow
   up or down off its own frames' labels and notes, so this is an arrow through
   another node's label or note, one beside a decision's note, one a person
   bent, or two frames too close for the arrow to stop short. Refresh does not
