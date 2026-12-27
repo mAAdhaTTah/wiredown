@@ -60,22 +60,25 @@ const theirs = async (file: string) =>
 test("each placement moves the node with everything of ours on it, in one line", async () => {
   const { file } = await setup();
   const person = await theirs(file);
-  // the person's copy of the note is the only finding, before and after
+  // the person's copy of the note is the only finding before
   const copyOnly = (await lint(file)).stdout;
   expect(copyOnly).toContain(`${file}: 1 error\n`);
+  // under F1, F2's label is where the arrow from F1 arrives
+  const crossing = `${file}: F2: error: arrow F1 -> F2 crosses F2's label; move a node with "wiredown flow move" or bend the arrow in the drawing\n`;
+  const crossed = copyOnly.replace(`${file}: 1 error\n`, `${crossing}${file}: 2 errors\n`);
   expect(await run(["flow", "move", file, "F2", "--below", "F1"])).toEqual({
     exitCode: 0,
     stdout: "moved F2 to 0,503 (frame, 1 note, 2 overlays, 2 arrows)\n",
     stderr: "",
   });
-  expect((await lint(file)).stdout).toBe(copyOnly);
+  expect((await lint(file)).stdout).toBe(crossed);
   const right = await run(["flow", "move", file, "D1", "--right-of", "F1"]);
   expect(right.stdout).toBe("moved D1 to 696,-3.5 (decision, 1 arrow)\n");
-  expect((await lint(file)).stdout).toBe(copyOnly);
+  expect((await lint(file)).stdout).toBe(crossed);
   // --to=<x>,<y> takes a negative x
   const to = await run(["flow", "move", file, "F2", "--to=-1000,1500"]);
   expect(to.stdout).toBe("moved F2 to -1000,1500 (frame, 1 note, 2 overlays, 2 arrows)\n");
-  expect((await lint(file)).stdout).toBe(copyOnly);
+  expect((await lint(file)).stdout).toBe(crossed);
   // a person's rectangle and copy in F2's group, and their arrow, never move
   expect(await theirs(file)).toEqual(person);
 });

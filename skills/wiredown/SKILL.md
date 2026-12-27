@@ -90,6 +90,10 @@ Every command takes its files as paths. The `screens.md` and
    person's drawing stays. If the new place would overlap another node or
    its label, notes or overlays, it refuses and names the node: move that
    node first, or pick another place.
+   When lint reports that an arrow crosses a label or note, move one of the
+   arrow's nodes so that it runs clear, for example `--right-of` the other
+   instead of `--below` it, then lint again. If no place clears it, leave it
+   and tell the person, who can bend the arrow in the drawing.
    `flow move` also takes `--to <x>,<y>`, the node's top-left in drawing
    coordinates (`--to=-200,0` for a negative x). Use it only with
    coordinates a person gives you or a command's `--json` reported, such as
@@ -168,7 +172,8 @@ use supported text or icons instead of glyphs that may render as empty boxes.
 Never hand-compute coordinates. Use `--right-of` and `--below` relative to
 existing nodes. Placement ignores what a person drew by hand, so after placing
 next to their drawing, render it and look for overlaps (`flow lint` reports
-only overlaps between nodes and their labels, notes and overlays).
+only overlaps between nodes and their labels, notes and overlays, and arrows
+that cross a label or note).
 A flow is a drawing a person also edits: never regenerate an
 existing flow. Use the commands, which preserve their edits. A frame's parts
 (image, label, notes, overlays) are grouped and move together. A copy a

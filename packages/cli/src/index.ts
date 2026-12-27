@@ -156,8 +156,8 @@ example:
   [
     "lint <flow.excalidraw.md>... [--json]",
     `Reports what refresh would fix, and what a person must: missing screens,
-stale sizes and overlays, overlapping nodes, dangling arrows. Never writes; exits 1 on any
-finding.
+stale sizes and overlays, overlapping nodes, dangling arrows, arrows that
+cross a label or note. Never writes; exits 1 on any finding.
 
 options:
   --json             print one JSON document instead
@@ -177,8 +177,8 @@ Nodes are frames (F1, F2, ...) and decisions (D1, D2, ...). new connects
 its screens in a row; add-screen and decision place relative to a node,
 never by coordinates.
 refresh updates embed sizes and overlays after screens change; lint reports
-missing screens, stale sizes and overlays, overlapping nodes and dangling
-arrows.
+missing screens, stale sizes and overlays, overlapping nodes, dangling
+arrows and arrows that cross a label or note.
 --screens picks the screens file new and add-screen embed from; every other
 command follows each frame's embed to its screens file.
 

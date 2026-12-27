@@ -424,6 +424,14 @@ flow move", e.g. "wiredown flow move <flow> F3 --below F1"`, or whose
   labels, notes or overlays overlap the other node or its own, naming the
   first two that do: `F3: overlaps F1's note AbCd1234; …`, `F3's label
 overlaps F1; …` (touching edges are fine);
+- an arrow of ours, straight or bent, that runs through the label or a note
+  of one of our nodes, its own ends' included, once per arrow and label or
+  note: `F4: arrow D1 -> F4 crosses F4's label; move a node with "wiredown
+flow move" or bend the arrow in the drawing`, `F5: arrow F4 -> F5 crosses
+F5's note AbCd1234; …` (touching an edge is fine). An arrow up or down
+  meets the middle of a frame's top or bottom edge, so it crosses a label or
+  note that reaches that far. Refresh does not fix it, and a straight arrow
+  that no longer meets its node is checked once refresh has re-routed it;
 - an image whose `fileId` has no `## Embedded Files` entry;
 - data written by a newer wiredown, once: `this drawing was written by a
 newer wiredown (data version N)`; that data is otherwise ignored.
