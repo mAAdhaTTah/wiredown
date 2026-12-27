@@ -82,17 +82,22 @@ example:
   ],
   [
     "highlight <flow.excalidraw.md> <frame> <#id> [--json]",
-    `Outlines a component of the frame's screen in the focus colour.
+    `Outlines a component of the frame's screen in the focus colour. In a
+grid with an id, '#grid|row key' names a row and '#grid|row key|column header'
+a cell; the row key is the row's first cell that is not a checkbox, as
+written, and neither names the header row.
 
 options:
   --json             print one JSON document instead
 
-example:
-  wiredown flow highlight flows/invite.excalidraw.md F1 '#invite'`,
+examples:
+  wiredown flow highlight flows/invite.excalidraw.md F1 '#invite'
+  wiredown flow highlight flows/invite.excalidraw.md F1 '#members|Erik Lund|Role'`,
   ],
   [
     "mark <flow.excalidraw.md> <frame> <#id> <label> [--json]",
-    `Places a numbered badge just outside a component's top-left corner.
+    `Places a numbered badge just outside a component's top-left corner. It
+takes the grid rows and cells that flow highlight takes.
 
 options:
   --json             print one JSON document instead
@@ -101,20 +106,37 @@ example:
   wiredown flow mark flows/invite.excalidraw.md F1 '#members' 3`,
   ],
   [
-    "note <flow.excalidraw.md> <node> <text> [--json]",
-    `Adds a text note under the node, below its earlier notes.
+    "note <flow.excalidraw.md> <node> [--replace <n>] <text> [--json]",
+    `Adds a text note under the node, below its earlier notes, or rewrites one
+of its notes where it is.
+
+options:
+  --replace <n>      replace the text of the node's nth note from the top
+                     (as 'F2:note:2' counts them) instead of adding a note;
+                     the notes under it move with its new height
+  --json             print one JSON document instead
+
+example:
+  wiredown flow note flows/invite.excalidraw.md F2 'Maja accepts the invitation.'
+  wiredown flow note flows/invite.excalidraw.md F2 --replace 1 'Maja declines.'`,
+  ],
+  [
+    "title <flow.excalidraw.md> <frame> <text> [--json]",
+    `Sets a frame's title, as after its screen's heading changes. The frame
+keeps its number, place, arrows, notes and overlays.
 
 options:
   --json             print one JSON document instead
 
 example:
-  wiredown flow note flows/invite.excalidraw.md F2 'Maja accepts the invitation.'`,
+  wiredown flow title flows/invite.excalidraw.md F2 'Team members (after)'`,
   ],
   [
     "remove <flow.excalidraw.md> <what>... [--json]",
     `Removes, all or nothing: a node (F2, with its label, notes, overlays and
-arrows), an arrow ('F1->F2'), a highlight ('F2#invite'), a mark
-('F2#invite:3', with its label), notes ('F2:note', or 'F2:note:2' for the
+arrows), an arrow ('F1->F2'), a highlight ('F2#invite', or
+'F2#members|Erik Lund|Role' on a grid cell), a mark ('F2#invite:3', with its
+label), notes ('F2:note', or 'F2:note:2' for the
 second from the top) or an element id from lint or --json output. It never
 deletes what a person drew; their arrows bound to a removed node are unbound.
 
@@ -196,6 +218,7 @@ Run "wiredown flow <command> --help" for its options and an example.
       below: { type: "string" },
       to: { type: "string" },
       title: { type: "string" },
+      replace: { type: "string" },
       json: { type: "boolean" },
     },
     run: flowCommand,
@@ -226,8 +249,13 @@ Runs check on every other Markdown file (one with no wiredown block gets
 check's warning) and flow lint on every *.excalidraw.md, in one report. Exits 1 on any screen error or flow
 finding; warnings don't fail.
 
+Also skips what .wiredownrc.json excludes. It is read from the git
+repository's root above the working directory (else the Obsidian vault's),
+and its globs are matched against paths from its own folder:
+  { "exclude": ["docs/**/prd.md"] }
+
 options:
-  --exclude <glob>  skip files and folders whose path from the working
+  --exclude <glob>  also skip files and folders whose path from the working
                     directory matches, such as 'docs/**/prd.md'; repeatable
   --json            print one JSON document instead
   -h, --help        show this help

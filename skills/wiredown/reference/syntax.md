@@ -22,6 +22,10 @@ Grids fill their container by default; (fit) opts out. The first row is the
 header. Cells split on |, or commas when no row uses |. [x] and [ ] cells
 draw checked and unchecked boxes. Prefix a row with * for selection, > for
 an action outline, or >* for both (put a space before the first cell).
+Start a cell with * to select that cell alone, as for a chosen option
+(Ks | * 41% | 22%); \* keeps a leading star as text. At the start of a row
+the mark is the row's, so the first cell alone takes it only in a table row
+(| * Anna | Admin |).
 Numeric data cells align right. Rows shorter than the header are accepted.
 In a variant's rows: patch, the row key is the first cell that is not a
 checkbox or =, and must match exactly one row (no match adds the row).

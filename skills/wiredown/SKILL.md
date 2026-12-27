@@ -84,6 +84,15 @@ Every command takes its files as paths. The `screens.md` and
    wiredown flow remove flows/members.excalidraw.md 'F2#notice:1' --json
    ```
 
+   Refresh does not rename frames. After changing a screen's heading, set
+   the frame's title with `flow title`; to reword a note where it is, use
+   `flow note --replace <n>`, which counts the node's notes from the top.
+
+   ```sh
+   wiredown flow title flows/members.excalidraw.md F2 'Members after removal' --json
+   wiredown flow note flows/members.excalidraw.md D1 --replace 1 'Confirm first' --json
+   ```
+
    When lint reports that two nodes overlap, run the `flow move` its finding
    suggests, or place the node `--below` another instead. It moves the
    node's label, notes and overlays with it and re-routes its arrows; a
@@ -105,12 +114,19 @@ Every command takes its files as paths. The `screens.md` and
    ```
 
 7. Before committing, lint the directories that hold the screens and flows
-   (the default is the current directory). Other Markdown files there each
-   get a "no wiredown blocks" warning; skip them with `--exclude`, a glob
-   matched against paths from the working directory.
+   (the default is the current directory).
 
    ```sh
-   wiredown lint docs --exclude 'docs/**/README.md' --json
+   wiredown lint docs --json
+   ```
+
+   Other Markdown files there each get a "no wiredown blocks" warning.
+   Skip them in `.wiredownrc.json` at the repository root (else the vault
+   root), with globs matched against paths from that root. Name files, not
+   folders: an excluded folder's flows are skipped too.
+
+   ```json
+   { "exclude": ["docs/**/README.md"] }
    ```
 
 ## Authoring rules
@@ -160,6 +176,11 @@ rows: members
 Grids fill their container by default; use `(fit)` for content sizing.
 
 Highlight interactions in the FLOW with `flow highlight` and `flow mark`.
+In a grid with an id, `'#grid|row key'` names a row and
+`'#grid|row key|column header'` a cell (`'#members|Erik Lund|Role'`); the
+row key is the row's first cell that is not a checkbox, as written
+(`[Erik Lund]` for a link). A `*` at the start of a cell is state the screen
+shows (the chosen option), not the cell a step acts on.
 `(focus)` draws the same outline as a flow highlight, so never use it on a
 screen that appears in a flow; keep it for screens viewed on their own.
 Notes about the screen itself go as prose under its block; notes about a

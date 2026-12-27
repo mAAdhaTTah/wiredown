@@ -141,7 +141,11 @@ test.each([1, 0.5, 2, "moved"] as const)("real screen bounds: %s", (scale) => {
       height: size.height * factor,
     };
     expect(Object.keys(rendered.boxes).sort()).toEqual(
-      ["window", "row", "text", "button", "alert", "grid"].sort(),
+      [
+        ...["window", "row", "text", "button", "alert", "grid"],
+        // the grid's row and its cells
+        ...["grid|Alice", "grid|Alice|Name", "grid|Alice|Role"],
+      ].sort(),
     );
     for (const b of Object.values(rendered.boxes)) {
       const mapped = overlayBox(image, rendered, b);

@@ -147,6 +147,25 @@ wiredown flow remove flows/members.excalidraw.md 'F2#notice:1' --json
 { "removed": [{ "kind": "mark", "node": "F2", "target": "notice", "label": "1" }] }
 ```
 
+Retitle a frame after its screen's heading changes, and reword a note where
+it is:
+
+```sh
+wiredown flow title flows/members.excalidraw.md F2 'Members after removal' --json
+```
+
+```json
+{ "title": { "frame": "F2", "title": "Members after removal" } }
+```
+
+```sh
+wiredown flow note flows/members.excalidraw.md D1 --replace 1 'Confirm first' --json
+```
+
+```json
+{ "note": { "node": "D1", "text": "Confirm first" } }
+```
+
 Move a node, as you would one that lint reports overlapping another:
 
 ```sh

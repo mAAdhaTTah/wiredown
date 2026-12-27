@@ -96,6 +96,10 @@ export type Box = { x: number; y: number; w: number; h: number };
 export interface LayoutResult {
   ops: DrawOp[];
   size: Size;
+  /**
+   * The box of each component with an #id, and of each row ("id|row key")
+   * and cell ("id|row key|column header") of a grid with one.
+   */
   boxes: Record<string, Box>;
 }
 
@@ -197,6 +201,9 @@ export function layout(
       }
       ctx.ink = ink;
       return r;
+    },
+    box(name, x, y, w, h) {
+      if (!ctx.dry) boxes[name] = { x, y, w, h };
     },
     size(node, slot) {
       const saved = ctx.dry;

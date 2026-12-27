@@ -156,10 +156,7 @@ out. An emoji needs an emoji font: without one, `1️⃣` comes out as a plain
 
 `wiredown lint [<path>...] [--exclude <glob>]... [--json]` is the check for
 CI. Each path is a file or a directory, walked recursively, skipping
-`node_modules` and dot-directories; with no paths it lints `.`. Each
-`--exclude` glob is matched against paths relative to the working
-directory; a matching file is skipped and a matching folder is not walked,
-for example `--exclude 'docs/**/prd.md'` for specs that have no screens. It runs `flow lint` on every
+`node_modules` and dot-directories; with no paths it lints `.`. It runs `flow lint` on every
 `*.excalidraw.md` (each frame's screens file is the one its embed names,
 resolved as the `flow` commands do) and `check` on every other Markdown
 file, so one without wiredown blocks gets `check`'s warning. The report is
@@ -170,6 +167,26 @@ any flow has findings (screen warnings don't fail). With `--json`:
 ```text
 { screens: [<check's per-file objects>], flows: [{ file, findings }] }
 ```
+
+To skip Markdown that has no screens, list globs in a `.wiredownrc.json`
+at the root of the git repository (else of the Obsidian vault):
+
+```json
+{ "exclude": ["docs/**/README.md", "docs/specs/*-design.md"] }
+```
+
+`lint` looks for that root above the working directory, so the file
+applies from any folder of the repository; without a repository or vault
+there is no config file. Each glob is matched against paths relative to
+the config file's folder; `*` does not cross `/`. A matching file is
+skipped, even when it is named on the command line, and a matching folder
+is not walked, so its flows are skipped too. `exclude` is the only
+setting; any other key, or a file that is not valid JSON, is an error
+(exit 2). `check` and `flow lint` do not read the file, so they still
+check a file it excludes.
+
+`--exclude <glob>`, repeatable, skips more for one run. Its globs are
+matched against paths relative to the working directory.
 
 In a GitHub Actions workflow of a repo with screens and flows (while the
 package is private, the registry needs a read token):
@@ -277,6 +294,29 @@ relative to the nodes where they are now, so moving them by hand is fine.
   Prints `F1  note <element-id>`; JSON is
   `{ flow, note: { id, node, text, x, y, width, height } }` (`text` as
   written, wrapped).
+- `wiredown flow note <flow.excalidraw.md> <node> --replace <n> <text>
+[--json]` rewrites the node's nth note from the top (the numbering of
+  `F2:note:2` in `flow remove`) instead of appending one. The note keeps its
+  element id, place and order, is wrapped again to the node's width, and
+  the node's notes under it move by the change in its height. That covers
+  the notes within 60 px sideways of where the node's notes go, however far
+  down; a note moved further aside stays, and replacing such a note, or one
+  dragged more than 60 px above the frame's bottom edge (the decision's
+  middle), moves nothing. Prints
+  `F1  note <element-id> replaced`; JSON has the same shape as `flow note`.
+  A number the node has no note for is an error listing the range, such as
+  `F2 has 2 notes; F2:note:3 is not one of F2:note:1 to :2`.
+- `wiredown flow title <flow.excalidraw.md> <frame> <text> [--json]` sets a
+  frame's title: its label becomes `F2 · <text>`, resized to the new text.
+  The frame keeps its number, place, arrows, notes and overlays. Use it
+  after a screen's heading changes: the title is copied from the heading
+  when the frame is added, and `flow refresh` does not change it, because a
+  title given with `--title` is meant to differ from the heading. Prints
+  `F2  title "Team members"`; JSON is
+  `{ flow, title: { frame, id, title, x, y, width, height } }`, where `id`
+  and the box are the label's. A decision, an unknown frame, a frame
+  whose label was deleted or a title with a line break is an error. A longer label can end up under an
+  arrow, which `flow lint` then reports.
 
 An unknown node (the error lists the nodes that exist), a node name two
 elements claim (a copy pasted before elements recorded their own id: remove
@@ -295,7 +335,13 @@ component with the focus colour. `wiredown flow mark <flow> <frame> <#id>
 <label> [--json]` places a filled circle with bound text just outside the
 component's top-left corner, up and left of it by a third of the circle's
 width, so it does not cover what it marks. Quote ids in the shell, for
-example `'#invite'`; bare `invite` also works. These commands read the
+example `'#invite'`; bare `invite` also works. In a grid with an id,
+`'#grid|row key'` names a row and `'#grid|row key|column header'` a cell, as
+in `'#members|Erik Lund|Role'`. The row key is the row's first cell that is
+not a checkbox, as a `rows:` patch keys it and as written (`[Erik Lund]` for
+a link); spaces around `|` are ignored. The header row has no address, and a
+key or header that two rows or columns share names none of them: the error
+lists the grid's row keys or column headers. These commands read the
 screen from the screens file the frame's embed names (see above), without
 changing it; a frame whose embed does not resolve is an error naming the
 frame. An overlay records the id of its frame's image element and joins the
@@ -307,7 +353,7 @@ frame's group, so it moves with the frame. Human output is `F2  highlight  #invi
 { flow, mark: { id, frame, screen, target, label, textId, x, y, width, height } }
 ```
 
-`target` is the component id; mark coordinates are the circle's top-left,
+`target` is the component id or the grid address; mark coordinates are the circle's top-left,
 and `textId` is the id of the label's text element inside the circle.
 Unknown frames, decisions, missing or invalid screens, unknown component ids
 and duplicates exit 1 and leave the file untouched. Errors follow the other
@@ -449,14 +495,15 @@ finding being `{ message, frame?, element? }` (`element` is the element id).
 as stale or wrong, or what is no longer wanted, so a flow is never fixed by
 hand-editing its JSON. Each `<what>` is one of:
 
-| Target                        | Removes                                                                           |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `F2`, `D1`                    | the node, its label or text, its notes and overlays, and our arrows to or from it |
-| `'F1->F2'`                    | every arrow of ours from F1 to F2 (not F2 to F1), with labels                     |
-| `'F2#invite'`                 | the highlight on `#invite`                                                        |
-| `'F2#invite:3'`               | the mark labelled `3` on `#invite`, with its text                                 |
-| `F2:note`, `F2:note:2`        | all of the node's notes, or the second from the top                               |
-| an element id (`--json`/lint) | that element of ours and its bound text; for a copy, the copies pasted with it    |
+| Target                          | Removes                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| `F2`, `D1`                      | the node, its label or text, its notes and overlays, and our arrows to or from it |
+| `'F1->F2'`                      | every arrow of ours from F1 to F2 (not F2 to F1), with labels                     |
+| `'F2#invite'`                   | the highlight on `#invite`                                                        |
+| `'F2#invite:3'`                 | the mark labelled `3` on `#invite`, with its text                                 |
+| `'F2#members\|Erik Lund\|Role'` | the highlight on that grid cell; add `:3` for its mark labelled `3`               |
+| `F2:note`, `F2:note:2`          | all of the node's notes, or the second from the top                               |
+| an element id (`--json`/lint)   | that element of ours and its bound text; for a copy, the copies pasted with it    |
 
 Quote targets with `>` or `#` in the shell. Removing works as Excalidraw
 deletes: elements are marked `isDeleted` with a version bump, their text
@@ -618,7 +665,7 @@ or exits; `bin/wiredown.js` prints the result. Build the package
   `boxes`, one entry of its `screens`.
 - **Lint** (`lint`, `flow`): `lint(paths, options?)` runs the `lint`
   command on files and directories (`.` when empty). `LintOptions` is
-  `{ json?, exclude? }` (`exclude`: globs, as `--exclude`); `LintedFlow`, `{ file, findings }`, is one entry of the JSON
+  `{ json?, exclude? }` (`exclude`: globs, as `--exclude`, added to the config file's); `LintedFlow`, `{ file, findings }`, is one entry of the JSON
   document's `flows`.
 - **Skill** (`skill`): `skill(dir, options?)` runs the `skill` command.
   `SkillOptions` is `{ json? }`.
