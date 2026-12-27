@@ -44,6 +44,33 @@ describe("alert", () => {
   it("keeps normal ink on a dark panel, since it is light", () => {
     expect(texts(draw("box (dark)\n  alert: A").ops)[0]).not.toHaveProperty("color");
   });
+
+  // No maxWidth here: an alert's own width is enough to wrap to (issue #59).
+  const LONG =
+    "alert: {warning} Step 2 will be stale on 48 board(s) that ran it, and so will later " +
+    "steps. Nothing re-runs until you choose Re-run stale or Run steps on selected.";
+
+  it("wraps its text to its own (w=...)", () => {
+    const oneLine = draw(LONG).size;
+    const { ops, size } = draw(`${LONG} (w=300)`);
+    expect(size.w).toBe(300);
+    expect(size.h).toBeGreaterThan(oneLine.h);
+    for (const t of texts(ops)) expect(t.x + t.w).toBeLessThanOrEqual(300 - 12);
+  });
+
+  it("does not widen a dialog it fits in", () => {
+    const { size } = draw(`dialog: X (w=640)\n  ${LONG} #a (w=600)`);
+    expect(size.w).toBe(640 + 8); // the dialog and its shadow
+  });
+
+  it("stays on one line without a width", () => {
+    expect(draw(LONG).size.h).toBe(LINE_H + 20);
+    expect(draw("alert: A (w=300)").size).toEqual({ w: 300, h: LINE_H + 20 });
+  });
+
+  it("grows past (w=...) for a word that cannot break", () => {
+    expect(draw(`alert: ${"x".repeat(50)} (w=300)`).size.w).toBe(50 * CHAR_W + 24);
+  });
 });
 
 describe("progress", () => {
