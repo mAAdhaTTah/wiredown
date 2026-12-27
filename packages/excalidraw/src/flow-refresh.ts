@@ -655,7 +655,7 @@ export function lintFlow(
       num(r.arrow.y) + y,
     ]);
     for (const { n, e } of texts)
-      if (path.some((p, i) => i && crosses(path[i - 1], p, rect(e))))
+      if (path.some((p, i) => i && crosses(path[i - 1], p, rect(e), num(e.angle ?? 0))))
         out.push({
           frame: n.node,
           element: r.arrow.id,
