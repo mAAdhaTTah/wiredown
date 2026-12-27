@@ -136,6 +136,51 @@ test("lint skips files and folders --exclude matches, from the working directory
   }
 });
 
+test("lint skips what .wiredownrc.json excludes, from the repository root", async () => {
+  const dir = await fixture({ ".git": "", "notes.md": "# Notes\n" });
+  for (const sub of ["a", "b", "c"]) await mkdir(join(dir, sub));
+  await writeFile(join(dir, "a/screens.md"), BASE);
+  await writeFile(join(dir, "b/screens.md"), BASE);
+  await writeFile(join(dir, "c/screens.md"), BAD);
+  const config = join(dir, ".wiredownrc.json");
+  await writeFile(config, JSON.stringify({ exclude: ["notes.md", "c/*.md"] }));
+  const cwd = process.cwd();
+  process.chdir(join(dir, "a"));
+  try {
+    // found above the working directory; its globs are from its own folder
+    expect(await run(["lint", ".."])).toEqual({
+      exitCode: 0,
+      stdout:
+        "../a/screens.md: 1 screen, 0 errors, 0 warnings\n" +
+        "../b/screens.md: 1 screen, 0 errors, 0 warnings\n",
+      stderr: "",
+    });
+    // a named path is skipped too, and --exclude adds to the file
+    expect((await run(["lint", "../c/screens.md"])).stdout).toBe("no screens or flows found\n");
+    expect((await run(["lint", "..", "--exclude", "../b"])).stdout).toBe(
+      "../a/screens.md: 1 screen, 0 errors, 0 warnings\n",
+    );
+    // check takes no notice of the file
+    expect((await run(["check", "../c/screens.md"])).exitCode).toBe(1);
+
+    for (const [text, problem] of [
+      ["{", "it is not valid JSON"],
+      ["[]", "it must hold a JSON object"],
+      ['{ "excludes": [] }', 'unknown setting "excludes" (the only setting is "exclude")'],
+      ['{ "exclude": "c" }', '"exclude" must be a list of globs'],
+    ] as const) {
+      await writeFile(config, text);
+      const result = await run(["lint"]);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(`../.wiredownrc.json: ${problem}\n`);
+    }
+    await writeFile(config, "{}");
+    expect((await run(["lint"])).exitCode).toBe(0);
+  } finally {
+    process.chdir(cwd);
+  }
+});
+
 test.skipIf(process.getuid?.() === 0)("exits 2 on a directory it cannot read", async () => {
   const dir = await fixture({ "screens.md": BASE });
   const locked = join(dir, "locked");

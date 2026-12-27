@@ -243,8 +243,13 @@ Runs check on every other Markdown file (one with no wiredown block gets
 check's warning) and flow lint on every *.excalidraw.md, in one report. Exits 1 on any screen error or flow
 finding; warnings don't fail.
 
+Also skips what .wiredownrc.json excludes. It is read from the git
+repository's root above the working directory (else the Obsidian vault's),
+and its globs are matched against paths from its own folder:
+  { "exclude": ["docs/**/prd.md"] }
+
 options:
-  --exclude <glob>  skip files and folders whose path from the working
+  --exclude <glob>  also skip files and folders whose path from the working
                     directory matches, such as 'docs/**/prd.md'; repeatable
   --json            print one JSON document instead
   -h, --help        show this help

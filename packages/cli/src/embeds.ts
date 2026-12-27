@@ -39,7 +39,7 @@ async function nearest(dir: string, name: string, directory: boolean) {
 }
 
 /** The git repository's root above `dir` (`.git` a file or directory), else the vault's. */
-async function repoOrVault(dir: string) {
+export async function repoOrVault(dir: string) {
   return (await nearest(dir, ".git", false)) ?? (await nearest(dir, ".obsidian", true));
 }
 

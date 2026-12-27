@@ -114,12 +114,19 @@ Every command takes its files as paths. The `screens.md` and
    ```
 
 7. Before committing, lint the directories that hold the screens and flows
-   (the default is the current directory). Other Markdown files there each
-   get a "no wiredown blocks" warning; skip them with `--exclude`, a glob
-   matched against paths from the working directory.
+   (the default is the current directory).
 
    ```sh
-   wiredown lint docs --exclude 'docs/**/README.md' --json
+   wiredown lint docs --json
+   ```
+
+   Other Markdown files there each get a "no wiredown blocks" warning.
+   Skip them in `.wiredownrc.json` at the repository root (else the vault
+   root), with globs matched against paths from that root. Name files, not
+   folders: an excluded folder's flows are skipped too.
+
+   ```json
+   { "exclude": ["docs/**/README.md"] }
    ```
 
 ## Authoring rules
