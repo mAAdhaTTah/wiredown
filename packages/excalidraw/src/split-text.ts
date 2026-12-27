@@ -29,7 +29,7 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 // Syriac, Thaana, N'Ko, Adlam and the rest, assigned or not), and the mark,
 // embedding, override and isolate that turn text right to left.
 const RIGHT_TO_LEFT =
-  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u{10800}-\u{10fff}\u{1e800}-\u{1efff}\u200f\u202b\u202e\u2067]/u;
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefe\u{10800}-\u{10fff}\u{1e800}-\u{1efff}\u200f\u202b\u202e\u2067]/u;
 // A zero-width space or joiner, a mark of direction, a variation selector
 const INVISIBLE = /^\p{Default_Ignorable_Code_Point}+$/u;
 const NUMBER = String.raw`(?:\d+\.?\d*|\.\d+)`;

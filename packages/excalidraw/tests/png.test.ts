@@ -318,6 +318,12 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
       { x: FALLBACK, text: "b", length: undefined },
     ]);
     expect(runs(`${MISSING}${zwsp}${lrm}${MISSING}b`)[0].length).toBeCloseTo(2 * FALLBACK, 9);
+    // a zero-width no-break space sits among Arabic's forms, and is not one
+    expect(runs(`a${MISSING}\ufeffb`)).toEqual([
+      { x: 0, text: "a", length: undefined },
+      { x: widthOf("a"), text: `${MISSING}\ufeff`, length: FALLBACK },
+      { x: widthOf("a") + FALLBACK, text: "b", length: undefined },
+    ]);
     // alone, it is not fitted to anything, and the text goes on from where it is
     expect(runs(`a${zwsp}b`)).toEqual([
       { x: 0, text: "a", length: undefined },
