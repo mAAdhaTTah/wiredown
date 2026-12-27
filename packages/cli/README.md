@@ -153,10 +153,7 @@ the PNG matters.
 
 `wiredown lint [<path>...] [--exclude <glob>]... [--json]` is the check for
 CI. Each path is a file or a directory, walked recursively, skipping
-`node_modules` and dot-directories; with no paths it lints `.`. Each
-`--exclude` glob is matched against paths relative to the working
-directory; a matching file is skipped and a matching folder is not walked,
-for example `--exclude 'docs/**/prd.md'` for specs that have no screens. It runs `flow lint` on every
+`node_modules` and dot-directories; with no paths it lints `.`. It runs `flow lint` on every
 `*.excalidraw.md` (each frame's screens file is the one its embed names,
 resolved as the `flow` commands do) and `check` on every other Markdown
 file, so one without wiredown blocks gets `check`'s warning. The report is
@@ -167,6 +164,26 @@ any flow has findings (screen warnings don't fail). With `--json`:
 ```text
 { screens: [<check's per-file objects>], flows: [{ file, findings }] }
 ```
+
+To skip Markdown that has no screens, list globs in a `.wiredownrc.json`
+at the root of the git repository (else of the Obsidian vault):
+
+```json
+{ "exclude": ["docs/**/README.md", "docs/specs/*-design.md"] }
+```
+
+`lint` looks for that root above the working directory, so the file
+applies from any folder of the repository; without a repository or vault
+there is no config file. Each glob is matched against paths relative to
+the config file's folder; `*` does not cross `/`. A matching file is
+skipped, even when it is named on the command line, and a matching folder
+is not walked, so its flows are skipped too. `exclude` is the only
+setting; any other key, or a file that is not valid JSON, is an error
+(exit 2). `check` and `flow lint` do not read the file, so they still
+check a file it excludes.
+
+`--exclude <glob>`, repeatable, skips more for one run. Its globs are
+matched against paths relative to the working directory.
 
 In a GitHub Actions workflow of a repo with screens and flows (while the
 package is private, the registry needs a read token):
@@ -615,7 +632,7 @@ or exits; `bin/wiredown.js` prints the result. Build the package
   `boxes`, one entry of its `screens`.
 - **Lint** (`lint`, `flow`): `lint(paths, options?)` runs the `lint`
   command on files and directories (`.` when empty). `LintOptions` is
-  `{ json?, exclude? }` (`exclude`: globs, as `--exclude`); `LintedFlow`, `{ file, findings }`, is one entry of the JSON
+  `{ json?, exclude? }` (`exclude`: globs, as `--exclude`, added to the config file's); `LintedFlow`, `{ file, findings }`, is one entry of the JSON
   document's `flows`.
 - **Skill** (`skill`): `skill(dir, options?)` runs the `skill` command.
   `SkillOptions` is `{ json? }`.
