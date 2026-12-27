@@ -642,13 +642,13 @@ export function addNote(flow: Flow, node: string, text: string): string {
     (p) => identity(p.element)?.role === "note" && !p.far,
   );
   const wrapped = wrap(text, box.w);
-  const top = n.kind === "decision" ? box.y + box.h / 2 + NOTE_GAP : box.y + box.h + NOTE_GAP;
+  const column = noteColumn(n);
   const y = Math.max(
-    top,
+    column.y,
     ...notes.map(({ element: e }) => Number(e.y) + Number(e.height) + NOTE_GAP),
   );
   const note = textElement(
-    n.kind === "decision" ? box.x + box.w + NOTE_GAP : box.x,
+    column.x,
     y,
     wrapped,
     FONT_SIZE,
@@ -660,11 +660,98 @@ export function addNote(flow: Flow, node: string, text: string): string {
   return note.id;
 }
 
+/**
+ * Where a node's notes go: the top-left of its first note, under a frame or
+ * beside a decision. `has` is whether an element is still in that column: no
+ * further sideways than a hand nudge from `x`, and no higher than a hand
+ * nudge above the frame's bottom edge or the decision's middle, which is
+ * NOTE_GAP more above `y` (80 px in all).
+ */
+function noteColumn(n: FlowNode) {
+  const b = boxOf(n);
+  const x = n.kind === "decision" ? b.x + b.w + NOTE_GAP : b.x;
+  const y = n.kind === "decision" ? b.y + b.h / 2 + NOTE_GAP : b.y + b.h + NOTE_GAP;
+  const has = (e: ExcalidrawElementJson) =>
+    Math.abs(Number(e.x) - x) <= HAND_NUDGE && Number(e.y) - (y - NOTE_GAP) >= -HAND_NUDGE;
+  return { x, y, has };
+}
+/** Sets a text element's text, re-measured at its own font size. */
+function setText(e: ExcalidrawElementJson, text: string) {
+  const size = measurer.measure(text, { fontSize: Number(e.fontSize), fontFamily: 5 });
+  Object.assign(e, { text, rawText: text, originalText: text, width: size.w, height: size.h });
+  touch(e);
+}
+/**
+ * Sets a frame's title, keeping its number: its label reads `F2 · <title>`
+ * and takes the new text's size. Nothing else changes. Returns the label's
+ * element id.
+ */
+export function retitle(flow: Flow, frame: string, title: string): string {
+  frameImage(flow, frame);
+  // a second line would run from the label's place down into the image
+  if (/[\r\n]/.test(title))
+    throw new FlowError("a frame's title is one line; this one has a line break");
+  const label = nodeAttachments(flow, findNode(flow, frame)).find(
+    (p) => identity(p.element)?.role === "label",
+  )?.element;
+  if (!label) throw new FlowError(`${frame} has no label to retitle`);
+  setText(label, `${frame} · ${title}`);
+  return label.id;
+}
+/**
+ * A node's live notes from the top, as `F2:note:2` counts them: all of
+ * them, or only the `at`th.
+ */
+function notesOf(flow: Flow, n: FlowNode, at?: number): ExcalidrawElementJson[] {
+  const notes = flow.elements
+    .filter(
+      (e) => !e.isDeleted && identity(e)?.role === "note" && identity(e)?.anchor === n.element.id,
+    )
+    .sort((a, b) => Number(a.y) - Number(b.y) || Number(a.x) - Number(b.x));
+  if (!notes.length || (at !== undefined && (!Number.isInteger(at) || at < 1 || at > notes.length)))
+    throw new FlowError(
+      `${n.node} has ${notes.length || "no"} note${notes.length === 1 ? "" : "s"}` +
+        (notes.length
+          ? `; ${n.node}:note${at === undefined ? "" : `:${at}`} is not one of ${n.node}:note:1 to :${notes.length}`
+          : ""),
+    );
+  return at === undefined ? notes : [notes[at - 1]];
+}
+/**
+ * Replaces the text of a node's `at`th note from the top, wrapped to the
+ * node's width as `addNote` wraps it. The note keeps its place. If it is in
+ * the node's note column (`noteColumn`), the node's notes in that column
+ * under it, however far down, move by the change in its height. Returns the
+ * note's element id.
+ */
+export function replaceNote(flow: Flow, node: string, at: number, text: string): string {
+  const n = findNode(flow, node);
+  const [note] = notesOf(flow, n, at);
+  // by the column, not by nodeAttachments' stack: a removed note leaves a
+  // gap that can put the rest of the stack beyond NOTE_STACK_GAP
+  const column = noteColumn(n);
+  const under = column.has(note)
+    ? notesOf(flow, n).filter(
+        (e) => Number(e.y) > Number(note.y) && column.has(e) && !inPersonalGroup(e, n.element),
+      )
+    : [];
+  const height = Number(note.height);
+  setText(note, wrap(text, boxOf(n).w, Number(note.fontSize)));
+  const grew = Number(note.height) - height;
+  if (grew)
+    for (const e of under) {
+      e.y = Number(e.y) + grew;
+      touch(e);
+    }
+  return note.id;
+}
+
 /** Command positions for our own unambiguous attachments. */
 export function nodeAttachments(flow: Flow, n: FlowNode) {
   const b = boxOf(n);
-  let y = n.kind === "decision" ? b.y + b.h / 2 + NOTE_GAP : b.y + b.h + NOTE_GAP;
-  const x = n.kind === "decision" ? b.x + b.w + NOTE_GAP : b.x;
+  const column = noteColumn(n);
+  const x = column.x;
+  let y = column.y;
   const legacy = flow.elements.filter((e) => {
     const d = identity(e);
     return (
@@ -693,7 +780,7 @@ export function nodeAttachments(flow: Flow, n: FlowNode) {
       const gap = Number(e.y) - (y - NOTE_GAP);
       const far = label
         ? distance > HAND_NUDGE
-        : Math.abs(Number(e.x) - x) > HAND_NUDGE || gap > NOTE_STACK_GAP || gap < -HAND_NUDGE;
+        : !column.has(e) || gap > NOTE_STACK_GAP || gap < -HAND_NUDGE;
       if (!label && !far) y = Number(e.y) + Number(e.height) + NOTE_GAP;
       return [{ element: e, ...want, distance, far }];
     });
@@ -1037,16 +1124,7 @@ export function removeFromFlow(
     const note = /^([^:]+):note(?::(\d+))?$/.exec(target);
     if (note) {
       const n = findNode(flow, note[1]);
-      const notes = live
-        .filter((e) => identity(e)?.role === "note" && identity(e)?.anchor === n.element.id)
-        .sort((a, b) => Number(a.y) - Number(b.y) || Number(a.x) - Number(b.x));
-      const at = note[2] === undefined ? undefined : Number(note[2]);
-      if (!notes.length || (at !== undefined && (at < 1 || at > notes.length)))
-        throw new FlowError(
-          `${n.node} has ${notes.length || "no"} note${notes.length === 1 ? "" : "s"}` +
-            (notes.length ? `; ${target} is not one of ${n.node}:note:1 to :${notes.length}` : ""),
-        );
-      const picked = at === undefined ? notes : [notes[at - 1]];
+      const picked = notesOf(flow, n, note[2] === undefined ? undefined : Number(note[2]));
       return {
         kind: "note",
         element: picked[0].id,

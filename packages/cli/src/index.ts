@@ -101,14 +101,30 @@ example:
   wiredown flow mark flows/invite.excalidraw.md F1 '#members' 3`,
   ],
   [
-    "note <flow.excalidraw.md> <node> <text> [--json]",
-    `Adds a text note under the node, below its earlier notes.
+    "note <flow.excalidraw.md> <node> [--replace <n>] <text> [--json]",
+    `Adds a text note under the node, below its earlier notes, or rewrites one
+of its notes where it is.
+
+options:
+  --replace <n>      replace the text of the node's nth note from the top
+                     (as 'F2:note:2' counts them) instead of adding a note;
+                     the notes under it move with its new height
+  --json             print one JSON document instead
+
+example:
+  wiredown flow note flows/invite.excalidraw.md F2 'Maja accepts the invitation.'
+  wiredown flow note flows/invite.excalidraw.md F2 --replace 1 'Maja declines.'`,
+  ],
+  [
+    "title <flow.excalidraw.md> <frame> <text> [--json]",
+    `Sets a frame's title, as after its screen's heading changes. The frame
+keeps its number, place, arrows, notes and overlays.
 
 options:
   --json             print one JSON document instead
 
 example:
-  wiredown flow note flows/invite.excalidraw.md F2 'Maja accepts the invitation.'`,
+  wiredown flow title flows/invite.excalidraw.md F2 'Team members (after)'`,
   ],
   [
     "remove <flow.excalidraw.md> <what>... [--json]",
@@ -196,6 +212,7 @@ Run "wiredown flow <command> --help" for its options and an example.
       below: { type: "string" },
       to: { type: "string" },
       title: { type: "string" },
+      replace: { type: "string" },
       json: { type: "boolean" },
     },
     run: flowCommand,

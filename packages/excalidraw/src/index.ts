@@ -16,6 +16,8 @@ export {
   frameImage,
   flowNodes,
   removeFromFlow,
+  replaceNote,
+  retitle,
 } from "./flow-edit";
 export type {
   OverlayOptions,

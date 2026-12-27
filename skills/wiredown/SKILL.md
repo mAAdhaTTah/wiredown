@@ -84,6 +84,15 @@ Every command takes its files as paths. The `screens.md` and
    wiredown flow remove flows/members.excalidraw.md 'F2#notice:1' --json
    ```
 
+   Refresh does not rename frames. After changing a screen's heading, set
+   the frame's title with `flow title`; to reword a note where it is, use
+   `flow note --replace <n>`, which counts the node's notes from the top.
+
+   ```sh
+   wiredown flow title flows/members.excalidraw.md F2 'Members after removal' --json
+   wiredown flow note flows/members.excalidraw.md D1 --replace 1 'Confirm first' --json
+   ```
+
    When lint reports that two nodes overlap, run the `flow move` its finding
    suggests, or place the node `--below` another instead. It moves the
    node's label, notes and overlays with it and re-routes its arrows; a
