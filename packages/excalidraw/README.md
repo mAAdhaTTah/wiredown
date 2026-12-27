@@ -409,9 +409,24 @@ const rendered = await renderScreenSvg(parse("button: Save #save").tree);
 
 The Node entry uses a private happy-dom document and lazily installs a
 `FontFace` stub only if the host has none. No global window or document is
-installed. The pinned exporter cannot subset the font in Node, so it embeds
-the whole font; the Node entry drops the message Excalidraw logs about that
-while it exports. Layout uses core's metrics, without DOM text measurement.
+installed. Layout uses core's metrics, without DOM text measurement.
+
+Excalidraw subsets each font an SVG embeds to the characters drawn, so a
+screen's font is a few KB, not the whole 25 KB font file. Its subsetter
+needs a global `__dirname` to start, which an ES module host lacks, and adds
+`uncaughtException` and `unhandledRejection` listeners to the process. On
+the first export with fonts, the Node entry defines `__dirname` if the host
+has none, starts the subsetter, then removes that global and those
+listeners, so it leaves neither behind. Output is the same whether or not
+the host has a `__dirname`. If subsetting fails, Excalidraw logs "Skipped
+glyph subsetting" and embeds the whole font: the SVG draws the same and is
+larger. The Node entry then logs once that this should be reported as an
+issue.
+
+The rule in every host is to subset where the host allows and embed the
+whole font otherwise: the Obsidian plugin and the Gitea renderer subset in
+the browser, except under a Content Security Policy without `'unsafe-eval'`
+(see the Gitea README).
 
 The Node entry needs Node 22.12 or later. It is an ES module; CommonJS can
 `require()` it.

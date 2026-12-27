@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { layoutScreen } from "@wiredown/core";
+import { layoutScreen, parse } from "@wiredown/core";
 import type { SpecNode } from "@wiredown/core";
 import { screenElements } from "./elements";
 import type { ExcalidrawElementJson, ScreenElements } from "./elements";
@@ -54,17 +54,25 @@ async function initialize() {
 
 let runtime: ReturnType<typeof initialize> | undefined;
 
-// Excalidraw tries to subset the font, which fails in Node (it needs
-// __dirname), logs a stack trace and embeds the whole font instead. The
-// output is right, so that one message is dropped while exports are running.
-const NOISE = "Skipped glyph subsetting";
+// Excalidraw subsets the fonts it embeds to the characters drawn. If that
+// fails it logs this and embeds the whole font, so the output is still right
+// but larger. It is not expected here, so the log is kept and a note added.
+const SKIPPED = "Skipped glyph subsetting";
+const REPORT =
+  "wiredown: Excalidraw could not subset the font, so the SVG embeds the whole font. " +
+  "It draws the same but is larger. Please report this at " +
+  "https://github.com/mAAdhaTTah/wiredown/issues";
+let reported = false;
 let exporting = 0;
 let consoleError = console.error;
-async function quietly<T>(run: () => Promise<T>): Promise<T> {
+async function noting<T>(run: () => Promise<T>): Promise<T> {
   if (exporting++ === 0) {
     consoleError = console.error;
     console.error = (...args) => {
-      if (args[0] !== NOISE) consoleError(...args);
+      consoleError(...args);
+      if (args[0] !== SKIPPED || reported) return;
+      reported = true;
+      consoleError(REPORT);
     };
   }
   try {
@@ -73,6 +81,33 @@ async function quietly<T>(run: () => Promise<T>): Promise<T> {
     if (--exporting === 0) console.error = consoleError;
   }
 }
+
+const LOADER_EVENTS = ["uncaughtException", "unhandledRejection"] as const;
+
+/**
+ * Start Excalidraw's font subsetter, once, by exporting one character. Its
+ * WOFF2 loader reads a global `__dirname`, which an ES module host lacks, and
+ * adds process listeners, one aborting on any unhandled rejection. It starts
+ * once and keeps a failure, so it is given a `__dirname` here unless the host
+ * has one, and that and the listeners are removed again.
+ */
+async function startSubsetter(exportText: () => Promise<unknown>) {
+  const listeners = LOADER_EVENTS.map((event) => process.listeners(event));
+  const shim = !("__dirname" in globalThis);
+  if (shim) Object.defineProperty(globalThis, "__dirname", { configurable: true, value: "." });
+  try {
+    await exportText();
+  } finally {
+    if (shim) delete (globalThis as { __dirname?: string }).__dirname;
+    LOADER_EVENTS.forEach((event, i) => {
+      for (const listener of process.listeners(event)) {
+        if (!listeners[i].includes(listener)) process.off(event, listener);
+      }
+    });
+  }
+}
+
+let subsetter: Promise<void> | undefined;
 
 /** Export the adapter's light-theme elements through Excalidraw in Node. */
 async function renderSvg(
@@ -92,20 +127,28 @@ async function exportSvg(
   padding = 0,
 ): Promise<string> {
   const { document, exportScene } = await (runtime ??= initialize());
-  const svg = await quietly<{ outerHTML: string }>(() =>
-    exportScene({
-      type: "svg",
-      data,
-      config: {
-        theme: options.theme ?? "light",
-        padding,
-        canvasBackgroundColor: false,
-        ...(options.fonts === false ? { skipInliningFonts: true } : {}),
-        // Excalidraw embeds the font itself; there is nothing to load in Node
-        environment: { document, loadFonts: async () => {} },
-      },
-    }),
-  );
+  const run = (scene: typeof data, fonts: boolean, pad: number) =>
+    noting<{ outerHTML: string }>(() =>
+      exportScene({
+        type: "svg",
+        data: scene,
+        config: {
+          theme: options.theme ?? "light",
+          padding: pad,
+          canvasBackgroundColor: false,
+          ...(fonts ? {} : { skipInliningFonts: true }),
+          // Excalidraw embeds the font itself; there is nothing to load in Node
+          environment: { document, loadFonts: async () => {} },
+        },
+      }),
+    );
+  const fonts = options.fonts !== false;
+  if (fonts) {
+    await (subsetter ??= startSubsetter(() =>
+      run(sceneOf(screenElements(layoutScreen(parse("text: a").tree)).elements), true, 0),
+    ));
+  }
+  const svg = await run(data, fonts, padding);
   return svg.outerHTML;
 }
 
