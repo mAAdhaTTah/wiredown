@@ -10,6 +10,7 @@ import type { ScreenRef } from "./flow-refresh";
 import { FLOW_MARGIN, flowScene, svgSize } from "./flow-render";
 import { nodeDependency } from "./node-dependency";
 import { sceneOf } from "./scene";
+import { splitMissingGlyphs } from "./split-text";
 
 export interface SvgOptions {
   theme?: "light" | "dark";
@@ -173,8 +174,9 @@ export const BACKGROUND = { light: "#ffffff", dark: "#121212" } as const;
 
 /**
  * Rasterise an SVG from this module to PNG with resvg, drawing text in the
- * Excalifont it embeds. Characters Excalifont lacks use a system font that
- * has them, if there is one.
+ * Excalifont it embeds. A character Excalifont lacks is drawn alone, in a
+ * system font that has it if there is one; the text around it keeps its
+ * font and its place.
  */
 export async function svgToPng(
   svg: string,
@@ -185,7 +187,7 @@ export async function svgToPng(
   const { Resvg } = await nodeDependency("@resvg/resvg-js", () => import("@resvg/resvg-js"));
   const trusted = options.inline ?? new Set();
   refuseUntrustedImages(svg, trusted);
-  const flat = inlineSvgImages(svg, trusted);
+  const flat = splitMissingGlyphs(inlineSvgImages(svg, trusted));
   const fonts = await Promise.all(
     [...new Set(flat.match(/(?<=url\(data:font\/woff2;base64,)[^)]+/g))].map(woff2ToSfnt),
   );
