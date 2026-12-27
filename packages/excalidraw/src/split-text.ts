@@ -25,6 +25,13 @@ function decode(content: string): string | undefined {
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+// Unicode's ranges for the right-to-left bidi classes R and AL (Hebrew, Arabic,
+// Syriac, Thaana, N'Ko, Adlam and the rest, assigned or not), and the mark,
+// embedding, override and isolate that turn text right to left.
+const RIGHT_TO_LEFT =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u{10800}-\u{10fff}\u{1e800}-\u{1efff}\u200f\u202b\u202e\u2067]/u;
+// A zero-width space or joiner, a mark of direction, a variation selector
+const INVISIBLE = /^\p{Default_Ignorable_Code_Point}+$/u;
 const NUMBER = String.raw`(?:\d+\.?\d*|\.\d+)`;
 
 /**
@@ -34,12 +41,15 @@ const NUMBER = String.raw`(?:\d+\.?\d*|\.\d+)`;
  * A character is a grapheme cluster, lacking if any code point of it is: a
  * combining mark or an emoji sequence stays with its base. Runs follow one
  * another by core's metrics, with a lacking character as wide as layout takes
- * a missing code point to be. The font that draws it may differ, so a
- * fallback run is squeezed or stretched to that width.
+ * a missing code point to be, or no width if it draws nothing. The font that
+ * draws it may differ, so a fallback run is squeezed or stretched to that
+ * width.
  *
  * Only text as Excalidraw exports it is split: one left-to-right line in
  * Excalifont, placed by a single `x`, its attributes in double quotes.
- * Anything else is returned as it was.
+ * Anything else is returned as it was. So is a text with any right-to-left
+ * character: its words are ordered as a whole, across the runs this would
+ * place left to right.
  */
 export function splitMissingGlyphs(svg: string): string {
   return svg.replace(
@@ -50,7 +60,7 @@ export function splitMissingGlyphs(svg: string): string {
       const text = decode(content);
       if (text === undefined) return element;
       const missing = new Set(excalifont.unmeasured(text));
-      if (!missing.size) return element;
+      if (!missing.size || RIGHT_TO_LEFT.test(text)) return element;
 
       const fontSize = Number(
         new RegExp(`^(${NUMBER})(?:px)?$`).exec(attribute("font-size") ?? "")?.[1],
@@ -69,8 +79,9 @@ export function splitMissingGlyphs(svg: string): string {
         excalifont.measure(part, { fontSize, fontFamily: EXCALIFONT_FAMILY }).w;
 
       // A fallback font draws a cluster as one character, a mark or variation
-      // selector in it taking no room, so each takes one fallback width; layout
-      // counted one for every missing code point, and is never the narrower.
+      // selector in it taking no room, so each takes one fallback width, and
+      // one that draws nothing takes none. Layout counted one for every missing
+      // code point, and is never the narrower.
       const fallback = (EXCALIFONT.fallbackAdvance * fontSize) / EXCALIFONT.unitsPerEm;
       const runs: { text: string; lacks: boolean; width: number }[] = [];
       for (const { segment } of graphemes.segment(text)) {
@@ -78,7 +89,7 @@ export function splitMissingGlyphs(svg: string): string {
         const run = runs.at(-1);
         if (run?.lacks === lacks) run.text += segment;
         else runs.push({ text: segment, lacks, width: 0 });
-        if (lacks) runs.at(-1)!.width += fallback;
+        if (lacks && !INVISIBLE.test(segment)) runs.at(-1)!.width += fallback;
       }
       for (const run of runs) if (!run.lacks) run.width = widthOf(run.text);
       // resvg 2.6 ignores `white-space: pre`, and would trim a run's spaces
@@ -91,8 +102,11 @@ export function splitMissingGlyphs(svg: string): string {
         .map((run) => {
           // The font's own widths are unknown, and wider ones would run on over
           // the text after: a fallback run is fitted to the width it is given.
-          // It stays one element, for the font to shape and order as a whole.
-          const fit = run.lacks ? ` textLength="${run.width}" lengthAdjust="spacingAndGlyphs"` : "";
+          // It stays one element, for the font to shape as a whole.
+          const fit =
+            run.lacks && run.width
+              ? ` textLength="${run.width}" lengthAdjust="spacingAndGlyphs"`
+              : "";
           const escaped = run.text.replace(/[&<>]/g, (ch) => ESCAPES[ch]);
           const split = `<text x="${at}" text-anchor="start" xml:space="preserve"${fit}${rest}>${escaped}</text>`;
           at += run.width;

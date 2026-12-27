@@ -151,8 +151,11 @@ they can look narrower (or wider) than the font draws them: a `✓` or `☐`
 comes out squeezed. A character of several code points (a letter with a
 combining mark, a keycap emoji) takes one character's width, so the text
 after it starts left of where it was laid out. An emoji needs an emoji
-font: without one, `1️⃣` comes out as a plain `1` and `👩‍💻` as a blank. Use
-text Excalifont has when the PNG matters.
+font: without one, `1️⃣` comes out as a plain `1` and `👩‍💻` as a blank. A
+text with any right-to-left character (Hebrew, Arabic) is the exception:
+all of it is drawn in a system font, Latin letters included, so its words
+keep their order, and it can be wider than laid out. Use text Excalifont
+has when the PNG matters.
 
 ## lint
 
