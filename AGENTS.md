@@ -9,7 +9,8 @@
   use cases the design does not call for.
 - `@wiredown/core` has no DOM and no Excalidraw dependency.
 - Design documents live in `docs/prds/initial-implementation/`; read the
-  design and syntax proposal before changing product behavior.
+  design and syntax proposal before changing product behavior. They are
+  historical records: never modify anything in that directory.
 - Hard-wrap prose Markdown at about 80 columns.
 - Prettier sorts imports; run `pnpm format` rather than ordering by hand.
   `packages/core` is exempt: it keeps the import order of the Sketchdown
