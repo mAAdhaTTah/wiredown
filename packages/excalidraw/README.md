@@ -349,11 +349,12 @@ for the font metrics and export path.
   default) for PNGs: without them text falls back to a system font.
   resvg would draw a whole text element in a system font when Excalifont
   lacks one of its characters, so `svgToPng` first splits such an element
-  into one per run of characters Excalifont has or lacks, each placed by
-  core's metrics. Only that character is then drawn in a system font that
-  has it, or as an empty box if none does: its look depends on the machine,
-  and it can be wider than the space laid out for it and touch the text
-  after it (`check` warns about these characters). A character is a
+  into one per run of characters Excalifont has and one per character it
+  lacks, each placed by core's metrics. Only that character is then drawn
+  in a system font that has it; if none does it is an empty box or nothing
+  at all, as an emoji is without an emoji font. Its look depends on the
+  machine, and it can be wider than the space laid out for it and touch
+  what follows (`check` warns about these characters). A character is a
   grapheme cluster and takes one fallback width, where layout counted one
   for each missing code point, so text after a letter with a combining mark
   or a keycap emoji starts left of where it was laid out. Excalidraw draws

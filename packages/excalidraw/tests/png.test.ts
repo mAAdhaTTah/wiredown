@@ -248,7 +248,32 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
     // a keycap: a digit, a variation selector and an enclosing mark
     expect(runs("1\ufe0f\u20e3 step")[1]).toEqual({ x: FALLBACK, text: " step" });
     // two characters, two widths
-    expect(runs(`a\u0323${MISSING}b`)[1].x).toBeCloseTo(2 * FALLBACK, 9);
+    expect(runs(`a\u0323${MISSING}b`)[2].x).toBeCloseTo(2 * FALLBACK, 9);
+  });
+
+  // Left to resvg, fallback characters side by side follow one another by
+  // their own font's widths, and run on over the text placed after them.
+  it("places each fallback character itself, so several do not run on over the text after", async () => {
+    const KEYCAP = "1\ufe0f\u20e3";
+    for (const one of [KEYCAP, MISSING]) {
+      const runs = runsOf(splitMissingGlyphs(textElement(`${one.repeat(6)}b`, "start", 40)));
+      expect(runs.map((run) => run.text)).toEqual([...Array(6).fill(one), "b"]);
+      runs.forEach((run, i) => expect(run.x).toBeCloseTo(40 + i * FALLBACK, 9));
+      // However wide this machine's font draws one of them, six reach no
+      // further than the sixth's place and that width.
+      const alone = inked(await draw(one, "start", 40)).at(-1);
+      const six = inked(await draw(one.repeat(6), "start", 40)).at(-1);
+      if (alone === undefined) expect(six).toBeUndefined();
+      else expect(six).toBeLessThanOrEqual(alone + 5 * FALLBACK + 1);
+      // One that fits its place leaves the text after it as it is drawn alone.
+      if (alone !== undefined && alone > 40 + FALLBACK) continue;
+      const after = 40 + 6 * FALLBACK;
+      const [whole, b] = [
+        await draw(`${one.repeat(6)}b`, "start", 40),
+        await draw("b", "start", after),
+      ];
+      expect(differing(whole, b, Math.ceil(after), WIDTH)).toBe(0);
+    }
   });
 
   it("centres and right-aligns a text on the width it draws", () => {
@@ -271,15 +296,16 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
     expect(split.match(/<text /g)).toHaveLength(8000);
   });
 
-  it("splits a text into one element per run, escaped as it was", () => {
+  it("splits a text into elements with its attributes, escaped as it was", () => {
     const split = splitMissingGlyphs(textElement(`a&lt;b ${MISSING}${MISSING} &amp;c`, "end", 100));
     expect(split.match(/>[^<>]+<\/text>/g)).toEqual([
       ">a&lt;b </text>",
-      `>${MISSING}${MISSING}</text>`,
+      `>${MISSING}</text>`,
+      `>${MISSING}</text>`,
       "> &amp;c</text>",
     ]);
-    expect(split.match(/text-anchor="[^"]*"/g)).toEqual(Array(3).fill('text-anchor="start"'));
-    expect(split.match(/font-size="20px" fill="#1e1e1e"/g)).toHaveLength(3);
+    expect(split.match(/text-anchor="[^"]*"/g)).toEqual(Array(4).fill('text-anchor="start"'));
+    expect(split.match(/font-size="20px" fill="#1e1e1e"/g)).toHaveLength(4);
   });
 });
 

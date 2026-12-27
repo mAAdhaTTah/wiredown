@@ -30,11 +30,11 @@ const NUMBER = String.raw`(?:\d+\.?\d*|\.\d+)`;
 /**
  * resvg draws a whole `<text>` in a system font when Excalifont lacks one of
  * its characters. So each such element becomes one element per run of
- * characters Excalifont has or lacks, and only the runs it lacks fall back.
- * A character is a grapheme cluster, lacking if any code point of it is: a
- * combining mark or an emoji sequence stays with its base. Runs follow one
- * another by core's metrics, with a lacking character as wide as layout takes
- * a missing code point to be; the font that draws it may differ.
+ * characters Excalifont has and one per character it lacks, and only those
+ * fall back. A character is a grapheme cluster, lacking if any code point of
+ * it is: a combining mark or an emoji sequence stays with its base. They
+ * follow one another by core's metrics, with a lacking character as wide as
+ * layout takes a missing code point to be; the font that draws it may differ.
  *
  * Only text as Excalidraw exports it is split: one left-to-right line in
  * Excalifont, placed by a single `x`, its attributes in double quotes.
@@ -70,14 +70,15 @@ export function splitMissingGlyphs(svg: string): string {
       // A fallback font draws a cluster as one character, a mark or variation
       // selector in it taking no room, so each takes one fallback width; layout
       // counted one for every missing code point, and is never the narrower.
+      // Each is an element of its own: side by side in one, they would follow
+      // one another by their font's widths and run on over the text after.
       const fallback = (EXCALIFONT.fallbackAdvance * fontSize) / EXCALIFONT.unitsPerEm;
       const runs: { text: string; lacks: boolean; width: number }[] = [];
       for (const { segment } of graphemes.segment(text)) {
         const lacks = [...segment].some((ch) => missing.has(ch));
         const run = runs.at(-1);
-        if (run?.lacks === lacks) run.text += segment;
-        else runs.push({ text: segment, lacks, width: 0 });
-        if (lacks) runs.at(-1)!.width += fallback;
+        if (run && !run.lacks && !lacks) run.text += segment;
+        else runs.push({ text: segment, lacks, width: fallback });
       }
       for (const run of runs) if (!run.lacks) run.width = widthOf(run.text);
       // resvg 2.6 ignores `white-space: pre`, and would trim a run's spaces
