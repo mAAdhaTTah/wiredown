@@ -1,4 +1,4 @@
-import type { Component, DrawContext, Size } from "../types";
+import type { Component, DrawContext, Size, SpecNode } from "../types";
 import { drawLabel, measureLabel, minLabelWidth, wrapLabel } from "./label";
 import type { Label } from "./label";
 import { BOX, checkMark, contentLines, parseCheck } from "./shared";
@@ -10,6 +10,8 @@ interface Cell {
   check?: boolean;
   checked?: boolean;
   numeric?: boolean;
+  /** Marked with a leading "*": the cell has the selected fill. */
+  selected?: boolean;
   m: Size;
   /** Text cells, which may hold icons such as {dot}. */
   lab?: Label;
@@ -74,18 +76,35 @@ export function gridRows(lines: string[]) {
   });
 }
 
+/**
+ * What a grid's rows and cells are addressed by, as in "id|row key|column
+ * header": each row's key, which is its first cell that is not a checkbox
+ * (as a rows: patch keys it), and the header's cells.
+ */
+export function gridKeys(node: SpecNode): { rows: string[]; columns: string[] } {
+  const [header, ...rows] = gridRows(contentLines(node));
+  return {
+    rows: rows.map((r) => r.cells.find((c) => c && !parseCheck(c)) ?? ""),
+    columns: header?.cells ?? [],
+  };
+}
+
 export const grid: Component = (ctx, node, x, y, slot) => {
   let rows = contentLines(node);
   if (!rows.length) rows = ["Column A, Column B", "Value, Value"];
   const parsed = gridRows(rows).map(({ selected, hi, cells }) => ({
     selected,
     hi,
-    cells: cells.map((t): Cell => {
+    cells: cells.map((raw): Cell => {
+      // "*" before a cell's content selects the cell; "\*" keeps the star as text
+      const selected = /^\*\s*\S/.test(raw);
+      const t = selected ? raw.slice(1).trim() : raw.replace(/^\\\*/, "*");
       const cb = parseCheck(t);
-      if (cb) return { check: true, ...cb, m: ctx.measure(cb.label), lines: [] };
+      if (cb) return { check: true, ...cb, selected, m: ctx.measure(cb.label), lines: [] };
       const lab = measureLabel(ctx, t);
       return {
         label: t,
+        selected,
         numeric: NUMERIC.test(t),
         m: { w: lab.w, h: lab.h },
         lab,
@@ -165,6 +184,12 @@ export const grid: Component = (ctx, node, x, y, slot) => {
         : null;
     if (fill) ctx.rect(x, rowY[ri], W, rowH[ri], { fill, noStroke: true });
   });
+  parsed.forEach((r, ri) =>
+    r.cells.forEach((cell, ci) => {
+      if (!cell.selected) return;
+      ctx.rect(colX[ci], rowY[ri], colW[ci], rowH[ri], { fill: colors.selected, noStroke: true });
+    }),
+  );
   if (!plain) ctx.rect(x, y, W, H, { width: 2 });
   for (let ri = 1; ri < parsed.length; ri++) {
     ctx.line(
@@ -219,5 +244,19 @@ export const grid: Component = (ctx, node, x, y, slot) => {
       rounded: true,
     });
   });
+  if (node.id) {
+    // a row or cell whose key or header another one shares has no address
+    const keys = gridKeys(node);
+    const once = (all: string[], v: string) => !!v && all.indexOf(v) === all.lastIndexOf(v);
+    keys.rows.forEach((key, i) => {
+      if (!once(keys.rows, key)) return;
+      const ri = i + 1;
+      ctx.box(`${node.id}|${key}`, x, rowY[ri], W, rowH[ri]);
+      keys.columns.forEach((column, ci) => {
+        if (!once(keys.columns, column)) return;
+        ctx.box(`${node.id}|${key}|${column}`, colX[ci], rowY[ri], colW[ci], rowH[ri]);
+      });
+    });
+  }
   return { w: W, h: H };
 };
