@@ -1132,4 +1132,14 @@ test("a segment crosses a box only through its inside", () => {
   expect(crosses([90, 30], [200, 30], box, Math.PI / 2)).toBe(false);
   expect(crosses([60, -30], [60, 0], box, Math.PI / 2)).toBe(true);
   expect(crosses([0, 80], [200, 80], box, Math.PI / 2)).toBe(true);
+  // along its turned edges, where turning the segment back rounds
+  expect(crosses([75, -15], [75, 85], box, Math.PI / 2)).toBe(false);
+  expect(crosses([45, -15], [45, 85], box, Math.PI / 2)).toBe(false);
+  expect(crosses([74, -15], [74, 85], box, Math.PI / 2)).toBe(true);
+  // an eighth turn: its long axis runs down to the right through (60, 35)
+  expect(crosses([30, 5], [90, 65], box, Math.PI / 4)).toBe(true);
+  expect(crosses([0, 35], [120, 35], box, Math.PI / 4)).toBe(true);
+  expect(crosses([30, 5], [90, 65], box, -Math.PI / 4)).toBe(true);
+  expect(crosses([20, 35], [35, 35], box, Math.PI / 4)).toBe(false);
+  expect(crosses([90, 0], [90, 30], box, Math.PI / 4)).toBe(false);
 });

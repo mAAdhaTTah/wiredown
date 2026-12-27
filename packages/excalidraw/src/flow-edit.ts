@@ -646,12 +646,15 @@ export function crosses(a: number[], b: number[], r: Rect, angle = 0) {
   const local = ([x, y]: number[]) =>
     angle ? [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos] : [x, y];
   const [[ax, ay], [bx, by]] = [local(a), local(b)];
+  // turning rounds, so contact with an edge can land a hair inside it: the
+  // inside starts a billionth of the box's scale in, far below a pixel
+  const eps = 1e-9 * Math.max(1, Math.abs(cx), Math.abs(cy), r.width, r.height);
   // Liang-Barsky: the stretch of the segment, as fractions of it, inside the box
   let from = 0,
     to = 1;
   for (const [p, d, lo, len] of [
-    [ax, bx - ax, r.x, r.width],
-    [ay, by - ay, r.y, r.height],
+    [ax, bx - ax, r.x + eps, r.width - 2 * eps],
+    [ay, by - ay, r.y + eps, r.height - 2 * eps],
   ]) {
     if (d === 0) {
       if (p <= lo || p >= lo + len) return false;
