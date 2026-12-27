@@ -253,8 +253,7 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
 
   // Left to resvg, fallback characters side by side follow one another by
   // their own font's widths, and run on over the text placed after them. Each
-  // in an element of its own would lose what a font does with a run of them:
-  // Arabic letters join, and right-to-left words read from the right.
+  // in an element of its own would lose what a font does with a run of them.
   const fitted = (split: string) =>
     [
       ...split.matchAll(
@@ -263,9 +262,9 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
     ].map((run) => ({ text: run[3], length: run[1] ? Number(run[2]) : undefined }));
   it("keeps fallback characters side by side in one element, fitted to their widths", () => {
     for (const word of [
-      "\u0633\u0644\u0627\u0645",
-      "\u05e9\u05dc\u05d5\u05dd",
       MISSING.repeat(4),
+      "\u4fdd\u5b58\u8bbe\u7f6e",
+      "\u2610\u22ef\u25be\u2713",
     ]) {
       const runs = fitted(splitMissingGlyphs(textElement(`ABC ${word} b`, "start", 40)));
       expect(runs.map((run) => run.text)).toEqual(["ABC ", word, " b"]);
@@ -273,6 +272,69 @@ describe("text with a character Excalifont lacks", { timeout: 30000 }, () => {
       expect(runs[1].length).toBeCloseTo(4 * FALLBACK, 9);
       expect(runs[2].length).toBeUndefined();
     }
+  });
+
+  // A right-to-left phrase is ordered as a whole, across the spaces Excalifont
+  // has: its words in elements of their own, placed left to right, would read
+  // backwards. So such a text is left for resvg to draw whole, as it was.
+  it("leaves a text with right-to-left characters as it was", () => {
+    const [shalom, olam] = ["\u05e9\u05dc\u05d5\u05dd", "\u05e2\u05d5\u05dc\u05dd"];
+    const [salam, alaykum] = ["\u0633\u0644\u0627\u0645", "\u0639\u0644\u064a\u0643\u0645"];
+    for (const text of [
+      `ABC ${shalom} ${olam} def`,
+      `ABC ${salam} ${alaykum} def`,
+      `ABC ${shalom}`,
+      `ABC ${salam}`,
+      shalom,
+      // with a missing character that reads left to right, too
+      `${MISSING} ${salam} ${alaykum}`,
+      // a right-to-left mark, override, embedding or isolate
+      ...["\u200f", "\u202e", "\u202b", "\u2067"].map((control) => `a${control}${MISSING}b`),
+      // N'Ko and Adlam
+      `ABC \u07d2\u07de\u07cf`,
+      `ABC \u{1e900}\u{1e910}`,
+    ]) {
+      const unsplit = textElement(text, "middle", 200);
+      expect(splitMissingGlyphs(unsplit), text).toBe(unsplit);
+    }
+    // text that reads left to right is still split
+    expect(
+      runsOf(splitMissingGlyphs(textElement(`ABC ${MISSING} def`, "start", 0))).map(
+        (run) => run.text,
+      ),
+    ).toEqual(["ABC ", MISSING, " def"]);
+  });
+
+  // A zero-width space, joiner or mark of direction draws nothing, alone as
+  // within a character: counted, it would stretch the characters beside it.
+  it("gives a fallback character that draws nothing no width", () => {
+    const runs = (text: string, anchor = "start", x = 0) => {
+      const split = splitMissingGlyphs(textElement(text, anchor, x));
+      return runsOf(split).map((run, i) => ({ ...run, length: fitted(split)[i].length }));
+    };
+    const [zwsp, lrm] = ["\u200b", "\u200e"];
+    expect(runs(`${MISSING}${zwsp.repeat(3)}b`)).toEqual([
+      { x: 0, text: MISSING + zwsp.repeat(3), length: FALLBACK },
+      { x: FALLBACK, text: "b", length: undefined },
+    ]);
+    expect(runs(`${MISSING}${zwsp}${lrm}${MISSING}b`)[0].length).toBeCloseTo(2 * FALLBACK, 9);
+    // a zero-width no-break space sits among Arabic's forms, and is not one
+    expect(runs(`a${MISSING}\ufeffb`)).toEqual([
+      { x: 0, text: "a", length: undefined },
+      { x: widthOf("a"), text: `${MISSING}\ufeff`, length: FALLBACK },
+      { x: widthOf("a") + FALLBACK, text: "b", length: undefined },
+    ]);
+    // alone, it is not fitted to anything, and the text goes on from where it is
+    expect(runs(`a${zwsp}b`)).toEqual([
+      { x: 0, text: "a", length: undefined },
+      { x: widthOf("a"), text: zwsp, length: undefined },
+      { x: widthOf("a"), text: "b", length: undefined },
+    ]);
+    // and anchored text is centred on what is drawn
+    expect(runs(`${MISSING}${zwsp.repeat(3)}`, "middle", 200)[0].x).toBeCloseTo(
+      200 - FALLBACK / 2,
+      9,
+    );
   });
 
   it("draws several fallback characters within their widths, clear of the text after", async () => {

@@ -373,7 +373,11 @@ for the font metrics and export path.
   emoji starts left of where it was laid out. A fallback run is fitted to
   that width (`textLength`), so it does not run on over the text after it,
   but its glyphs are narrower or wider than the font draws them, and their
-  look depends on the machine (`check` warns about these characters).
+  look depends on the machine (`check` warns about these characters). A
+  missing character that draws nothing, such as a zero-width space, takes no
+  width. A text with any right-to-left character (Hebrew, Arabic) is not
+  split, as its words are ordered as a whole: resvg draws all of it in a
+  system font, Latin letters included.
   Excalidraw draws images as a `<use>` of a `<symbol>`; resvg sizes those
   wrongly and draws no text inside nested SVG images, so `svgToPng` inlines
   into its symbol each SVG image whose data URL is in `inline`, the set
