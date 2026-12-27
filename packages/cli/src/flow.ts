@@ -11,6 +11,7 @@ import {
   FlowError,
   flowFrames,
   flowNodes,
+  IMAGE_FILE,
   lintFlow,
   moveNode,
   newFlow,
@@ -32,6 +33,7 @@ import type {
   ScreenRef,
 } from "@wiredown/excalidraw";
 import { embedRoot, frameEmbed, resolveEmbed, screensToEmbed } from "./embeds";
+import type { EmbedResolution } from "./embeds";
 import {
   CommandError,
   fileOp,
@@ -226,6 +228,25 @@ export async function embeddedScreens(file: string, flow: Flow) {
 }
 
 /**
+ * Each image file a flow's embeds name whole (`[[pic.png]]`), resolved from
+ * the flow as a screens file is: its path, or why there is none.
+ */
+export async function embeddedImages(file: string, flow: Flow) {
+  const root = await embedRoot(file);
+  const images = new Map<string, EmbedResolution>();
+  for (const { path, blockId, heading } of flow.embeds.values())
+    if (!blockId && !heading && IMAGE_FILE.test(path) && !images.has(path))
+      images.set(path, await resolveEmbed(file, path, root));
+  return images;
+}
+
+/** `fileEmbedProblem`'s lookup: why an image file from `embeddedImages` is unavailable. */
+export const missingImage = (images: Map<string, EmbedResolution>) => (path: string) => {
+  const found = images.get(path);
+  return found?.ok ? undefined : (found?.message ?? "it was not resolved");
+};
+
+/**
  * An embed's screen from `embeddedScreens`, with the screens file it is in;
  * when it is unavailable, `message` says why as lint words it, and `errors`
  * holds the screens file's findings about it.
@@ -281,7 +302,8 @@ export async function lintFlowFile(file: string): Promise<LintedFlow> {
   try {
     const flow = parseFlow(source);
     const { lookup } = await screenLookup(file, flow);
-    return { file, findings: lintFlow(flow, lookup) };
+    const images = await embeddedImages(file, flow);
+    return { file, findings: lintFlow(flow, lookup, missingImage(images)) };
   } catch (error) {
     if (!(error instanceof CommandError || error instanceof FlowError)) throw error;
     return { file, findings: [{ message: error.message }] };

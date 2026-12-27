@@ -149,6 +149,15 @@ is the source of truth for the flow; the agent and the person both edit it.
   `./` and `../` paths from the flow, and, as Obsidian does, a trailing part
   of a path (`screens`) that matches exactly one file; several matches are
   an error.
+- **Other embeds.** The Excalidraw plugin also embeds whole files and
+  headings, which the CLI never writes. `wiredown render` draws an image
+  that embeds a PNG, JPEG, GIF, WebP or SVG file (`[[pic.png]]`), chosen by
+  its extension and found as a screens file is. An SVG is not drawn in PNG
+  output: the rasteriser would draw the local files it links to. An embed of
+  a Markdown file, a heading or another drawing is out of scope: drawing it
+  would need Obsidian's own Markdown renderer. Render and `flow lint`
+  report it as an error. `@wiredown/gitea` draws none of these and lists
+  them as not drawn.
 - **Editing commands, not a generator.** Each reads the current drawing,
   makes one targeted change and preserves everything else, including the
   person's edits:

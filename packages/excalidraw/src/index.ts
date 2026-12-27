@@ -27,7 +27,7 @@ export type {
   Removed,
   Unbound,
 } from "./flow-edit";
-export { lintFlow, refreshFlow } from "./flow-refresh";
+export { fileEmbedProblem, lintFlow, refreshFlow } from "./flow-refresh";
 export { moveNode } from "./flow-move";
 export type { Moved, MoveTo } from "./flow-move";
 export type {
@@ -44,6 +44,7 @@ export {
   embedCandidates,
   embedNotFound,
   embedPathFor,
+  IMAGE_FILE,
   isRelativeEmbed,
   resolveEmbedPath,
 } from "./screens-path";

@@ -180,7 +180,7 @@ The root export renders nothing; SVG export is in the Node entry,
   offset one (their labels `role: "label"`), notes as
   `{ role: "note", node, anchor }` where `anchor` is the node's element id.
 
-- **Lint and refresh** (`flow-refresh`): `lintFlow(flow, screens)` and
+- **Lint and refresh** (`flow-refresh`): `lintFlow(flow, screens, missingImage?)` and
   `refreshFlow(flow, screens)` compare a flow with the screens it embeds as
   they lay out now. `screens` is a `ScreenLookup`: asked per embed with a
   `ScreenRef`, `{ path, blockId }` (the path as written in the link, so two
@@ -190,6 +190,12 @@ The root export renders nothing; SVG export is in the Node entry,
   `{ ok: false, message }` saying why there is none. The message stands
   alone (`ui.md has no ^team`); findings add
   `embeds [[path#^id]], but <message>`.
+  `fileEmbedProblem(embed, missingImage)` says why an image that embeds a
+  whole file or a heading is not drawn, in the same wording, or is undefined
+  when it is: only a file matching `IMAGE_FILE` (PNG, JPEG, GIF, WebP, SVG)
+  is. `missingImage(path)` returns why such a file is unavailable, or
+  undefined; `lintFlow` takes it too and assumes every file is found without
+  it.
 
   `lintFlow` returns `FlowFinding`s, `{ message, frame?, element? }`: missing
   screens, stale embed sizes or image aspect (a uniformly scaled frame is fine),
@@ -284,7 +290,8 @@ width, height, elements, notes, overlays, arrows, changes, unresolved }`,
   browser), else `{ ok: false, reason }`, `reason` being `"outside"` or
   `"missing"`. The CLI, which can list the root, instead matches a path not
   found from the root against the end of every `.md` file's path and refuses
-  more than one match. `embedNotFound(embedPath, flowDir, root)` says why a path
+  more than one match. A path with an image extension (`IMAGE_FILE`) names
+  that file as written, with no `.md` added. `embedNotFound(embedPath, flowDir, root)` says why a path
   did not resolve: `no ../ui.md was found from <dir>` for a relative path, else
   `no ui.md was found in <root>`.
 

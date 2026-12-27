@@ -212,6 +212,17 @@ export async function svgToPng(
   }
 }
 
+/**
+ * A raster image's symbol has the same 100% size, which resvg takes from the
+ * whole drawing, so the image is drawn too large and cut off. Give it a unit
+ * viewBox the `<use>` scales instead.
+ */
+const sizeRasterImages = (svg: string) =>
+  svg.replace(
+    /<symbol id="([^"]+)">(<image href="data:image\/(?:png|jpeg|gif|webp);base64,[^"]*"[^>]*?) width="100%" height="100%"><\/image><\/symbol>/g,
+    '<symbol id="$1" viewBox="0 0 1 1" preserveAspectRatio="none">$2 width="1" height="1"></image></symbol>',
+  );
+
 const sfnts = new Map<string, Promise<Uint8Array>>();
 function woff2ToSfnt(base64: string): Promise<Uint8Array> {
   let font = sfnts.get(base64);
@@ -270,7 +281,7 @@ function refuseUntrustedImages(svg: string, trusted: ReadonlySet<string>) {
  * carrying that same screen, which is harmless.
  */
 function inlineSvgImages(svg: string, trusted: ReadonlySet<string>): string {
-  return svg.replace(
+  return sizeRasterImages(svg).replace(
     /<symbol id="([^"]+)"><image href="(data:image\/svg\+xml;base64,([^"]+))"[^>]*><\/image><\/symbol>/g,
     (symbol, id: string, dataURL: string, base64: string) => {
       if (!trusted.has(dataURL)) return symbol;
