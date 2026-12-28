@@ -184,6 +184,11 @@ export function formatError(e: ParseError): string {
 }
 
 export function parse(source: string): ParseResult {
+  return parseAt(source, (line) => line);
+}
+
+/** parse(), where `lineOf` gives the line to name in a message for a line of the source. */
+export function parseAt(source: string, lineOf: (line: number) => number): ParseResult {
   const root: SpecNode = { type: "root", text: "", body: [], children: [], opts: {} };
   const errors: ParseError[] = [];
   const stack: { node: SpecNode; indent: number }[] = [{ node: root, indent: -1 }];
@@ -349,7 +354,7 @@ export function parse(source: string): ParseResult {
       if (first !== undefined) {
         errors.push({
           line: node.line ?? 0,
-          message: `the id "${node.id}" is used twice; first used on line ${first}`,
+          message: `the id "${node.id}" is used twice; first used on line ${lineOf(first)}`,
         });
       } else seen.set(node.id, node.line ?? 0);
     }
