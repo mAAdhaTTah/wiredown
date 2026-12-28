@@ -141,11 +141,14 @@ describe("grid width defaults", () => {
   const gridRect = (ops: DrawOp[]) =>
     rects(ops).find((r) => r.strokeWidth === 2 && r.h === 2 * (fakeMeasure("a", style).h + 14))!;
 
-  it.each(["window", "browser", "box", "form", "section"])(
+  const inside = (container: string, flag = "") =>
+    `${container}\n  ${table.replace("grid", `grid${flag}`).replaceAll("\n", "\n  ")}`;
+  const inWindow = (child: string) => `window: T (w=600)\n  ${child.replaceAll("\n", "\n  ")}`;
+
+  it.each(["window", "browser", "box", "form", "section", "tabs", "dialog", "phone"])(
     "fills the inner width of %s, with fit opting out",
     (container) => {
-      const source = (flag = "") =>
-        `${container}: T (w=600)\n  ${table.replace("grid", `grid${flag}`).replaceAll("\n", "\n  ")}`;
+      const source = (flag = "") => inside(`${container}: T (w=600)`, flag);
       const inner = container === "section" ? 600 : 600 - 2 * pad;
       expect(gridRect(draw(source()).ops).w).toBe(inner);
       expect(draw(source())).toEqual(draw(source(" (fill)")));
@@ -168,6 +171,31 @@ describe("grid width defaults", () => {
           .ops,
       ).w,
     ).toBeGreaterThan(natural);
+  });
+
+  it.each(["box: B", "form: F", "section: S", "tabs: *A | B"])(
+    "stretches %s to its container when it holds a filling grid",
+    (container) => {
+      const width = (source: string) => gridRect(draw(inWindow(source)).ops).w;
+      const inner = 600 - 2 * pad - (container.startsWith("section") ? 0 : 2 * pad);
+      expect(width(inside(container))).toBe(inner);
+      expect(draw(inWindow(inside(container)))).toEqual(
+        draw(inWindow(inside(`${container} (fill)`))),
+      );
+      expect(width(inside(container, " (fit)"))).toBe(draw(table).size.w);
+      // through a container in between
+      expect(width(`box: Outer\n  ${inside(container).replaceAll("\n", "\n  ")}`)).toBe(
+        inner - 2 * pad,
+      );
+    },
+  );
+
+  it("leaves a container with a grid alone when it has a width or sits in a row", () => {
+    const width = (source: string) => gridRect(draw(inWindow(source)).ops).w;
+    expect(width(inside("box: B (w=300)"))).toBe(300 - 2 * pad);
+    const boxed = `row:\n  ${inside("box: B").replaceAll("\n", "\n  ")}`;
+    expect(width(boxed)).toBe(gridRect(draw(boxed).ops).w);
+    expect(width(boxed)).toBeLessThan(300);
   });
 
   it("rejects fit on other components", () => {

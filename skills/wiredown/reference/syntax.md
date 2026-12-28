@@ -18,13 +18,15 @@ Tree lines use + for closed branches, - for open branches and * for selection;
 indentation gives their depth. Nav and menu use a lone - item as a divider;
 menu lines are label | shortcut.
 
-Grids fill their container by default; (fit) opts out. The first row is the
-header. Cells split on |, or commas when no row uses |. [x] and [ ] cells
-draw checked and unchecked boxes. A cell that is only _ is drawn empty, and
-\_ is the underscore itself. Start a row with _ to leave its first cell
-empty (_ | Ks | Bet 50%): a | there is a markdown table's border, not an
-empty cell. Prefix a row with * for selection, > for an action outline, or
->* for both (put a space before the first cell).
+A grid fills the width of its container, and a box, form, section or tabs
+around it then fills its own container too; (fit) opts out. At the top level
+and in a row or columns a grid is content-sized unless it has (fill). The
+first row is the header. Cells split on |, or commas when no row uses |.
+[x] and [ ] cells draw checked and unchecked boxes. A cell that is only _ is
+drawn empty, and \_ is the underscore itself. Start a row with _ to leave
+its first cell empty (_ | Ks | Bet 50%): a | there is a markdown table's
+border, not an empty cell. Prefix a row with * for selection, > for an action
+outline, or >* for both (put a space before the first cell).
 Start a cell with * to select that cell alone, as for a chosen option
 (Ks | * 41% | 22%); \* keeps a leading star as text. At the start of a row
 the mark is the row's, so the first cell alone takes it only in a table row

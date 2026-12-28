@@ -11,16 +11,43 @@ import type {
   Theme,
 } from "./types";
 
-const GRID_FILL_PARENTS = new Set<NodeType>(["window", "browser", "box", "form", "section"]);
+/** Containers that stack their children; a grid directly inside one fills its width. */
+const GRID_FILL_PARENTS = new Set<NodeType>([
+  "window",
+  "browser",
+  "box",
+  "form",
+  "section",
+  "tabs",
+  "dialog",
+  "phone",
+]);
+/** Containers that a filling grid inside them stretches to their own container. */
+const GRID_STRETCHES = new Set<NodeType>(["box", "form", "section", "tabs"]);
 
-/** Apply contextual defaults without changing the parsed or resolved tree. */
-function layoutDefaults(node: SpecNode, parent?: NodeType): SpecNode {
-  const grid = node.type === "grid";
-  const fill = grid && (node.opts.fit || (parent && GRID_FILL_PARENTS.has(parent)));
+/**
+ * Apply contextual defaults without changing the parsed or resolved tree.
+ * `stretch` says whether the node fills its container because of a grid.
+ */
+function layoutDefaults(node: SpecNode, parent?: NodeType): { node: SpecNode; stretch: boolean } {
+  const stacked = !!parent && GRID_FILL_PARENTS.has(parent);
+  const children = node.children.map((child) => layoutDefaults(child, node.type));
+  let fill: number | undefined;
+  if (node.type === "grid") {
+    if (node.opts.fit) fill = 0;
+    else if (stacked) fill = 1;
+  } else if (
+    stacked &&
+    GRID_STRETCHES.has(node.type) &&
+    !node.opts.w &&
+    children.some((child) => child.stretch)
+  ) {
+    fill = 1;
+  }
+  const opts = fill === undefined ? node.opts : { ...node.opts, fill };
   return {
-    ...node,
-    opts: fill ? { ...node.opts, fill: node.opts.fit ? 0 : 1 } : node.opts,
-    children: node.children.map((child) => layoutDefaults(child, node.type)),
+    node: { ...node, opts, children: children.map((child) => child.node) },
+    stretch: node.type === "grid" ? !!opts.fill && !opts.w : !!fill,
   };
 }
 
@@ -110,7 +137,10 @@ export function layout(
 ): LayoutResult {
   // a variant's overlay: lines are drawn last, out of the flow
   const overlays = tree.children.filter((c) => c.type === "overlay");
-  tree = layoutDefaults({ ...tree, children: tree.children.filter((c) => c.type !== "overlay") });
+  tree = layoutDefaults({
+    ...tree,
+    children: tree.children.filter((c) => c.type !== "overlay"),
+  }).node;
   const ops: DrawOp[] = [];
   const boxes: Record<string, Box> = {};
   const textStyle: TextStyle = { fontSize: env.style.fontSize, fontFamily: env.style.fontFamily };

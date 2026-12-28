@@ -178,7 +178,10 @@ rows: members
   Maja Berg | = | = | Active
 ```
 
-Grids fill their container by default; use `(fit)` for content sizing.
+A grid fills the width of its container, and a box, form, section or tabs
+around it then fills its own container too; use `(fit)` for content sizing.
+At the top level and in a row or columns a grid is content-sized unless it
+has `(fill)`.
 
 Highlight interactions in the FLOW with `flow highlight` and `flow mark`.
 In a grid with an id, `'#grid|row key'` names a row and
