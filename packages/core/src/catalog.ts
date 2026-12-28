@@ -481,6 +481,11 @@ export const CATALOG: readonly CatalogEntry[] = [
     true,
   ),
   directive("rows", "In a variant: change, add or remove rows of the grid with this id.", false),
+  directive(
+    "overlay",
+    "In a variant: draw the components under it over the screen, just below the component with this id or the grid cell 'grid-id|row key|column header'.",
+    true,
+  ),
 ];
 
 /** Every option a component takes, in the order an error lists them. */

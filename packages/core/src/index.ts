@@ -5,7 +5,7 @@ export type { CatalogEntry } from "./catalog";
 export { check } from "./check";
 export { gridKeys } from "./components/grid";
 export type { CheckResult } from "./check";
-export { extendsId, resolve, serialize } from "./variants";
+export { addressError, extendsId, resolve, serialize } from "./variants";
 export type { Lookup, ResolveOptions } from "./variants";
 export {
   ASCENT,

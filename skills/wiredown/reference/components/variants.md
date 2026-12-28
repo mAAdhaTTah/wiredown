@@ -89,6 +89,21 @@ rows: target
   Anna | Active
 ```
 
+## overlay
+
+Keywords: `overlay`.
+
+In a variant: draw the components under it over the screen, just below the component with this id or the grid cell 'grid-id|row key|column header'.
+
+Content: yes. Container: yes.
+Options: none. No common flags or id.
+
+```text
+extends: base
+overlay: target
+  text: Updated
+```
+
 ## Variants
 
 Start with extends: screen-id. Use replace: id with exactly one indented
@@ -96,6 +111,16 @@ component (it inherits the id; with no children of its own and the
 target's type, it keeps the target's children), remove: id (comma-separated ids allowed),
 after: id or before: id with indented additions, and rows: grid-id with
 indented rows. In rows, = keeps a cell and remove <row-key> removes a row.
+
+overlay: id draws its indented components (an open menu, a tooltip, a
+dialog) over the screen, just under the component with that id; nothing
+else moves. overlay: grid-id|row key|column header puts them under one
+grid cell, and overlay: grid-id|row key under a row. The row key is the
+row's first cell that is not a checkbox, as in rows:. The overlay's left
+edge lines up with its target's, moved left where it would pass the right
+edge of the grid (or of the screen). It may hang over the bottom of a
+window.
+
 Here is a base screen and a variant using every verb:
 
 ```wiredown
@@ -122,6 +147,9 @@ after: target
 rows: target
   Anna | Active
   remove Erik
+overlay: target|Anna|Status
+  menu: Resend invitation
+  Revoke
 ```
 
 ^updated

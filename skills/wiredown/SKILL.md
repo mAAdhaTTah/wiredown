@@ -136,7 +136,9 @@ Every command takes its files as paths. The `screens.md` and
 
 Write ids as `#id`; give one to every component a flow or variant will point
 at. Use stable screen block ids. Variants start with `extends:` and describe
-changes with `replace:`, `remove:`, `after:`, `before:` or `rows:`. Never
+changes with `replace:`, `remove:`, `after:`, `before:`, `rows:` or
+`overlay:` (an open menu or tooltip drawn under its trigger: a component
+or a grid cell, `overlay: grid-id|row key|column header`). Never
 implicitly redeclare a component to replace it. A replacement inherits its
 id. A replacement of the target's type with no children of its own keeps
 the target's children (`replace: win` with a bare `window: New title` only

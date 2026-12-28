@@ -1,4 +1,4 @@
-import { blank } from "./components/grid";
+import { blank, gridKeys } from "./components/grid";
 import { parseCheck } from "./components/shared";
 import { nearest, parseAt, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
@@ -14,9 +14,12 @@ import type { ParseError, ParseResult, SpecNode } from "./types";
 //   rows: boards                                                 <- changes rows of a grid
 //     *[x] | 2c3c4c | = | = | = | Applied: Bet 75% | 0.04 | Bet 33%
 //     remove 5d6h9s
+//   overlay: boards|2c3c4c|Actions                               <- draws components over the screen, under a component or grid cell
+//     menu: Re-run
 //
 // resolve() turns it into an ordinary tree before layout, so layout and the
-// adapters never see a directive.
+// adapters never see a directive. The exception is overlay: it stays at the
+// end of the tree's top level, for layout() to draw last.
 
 /** Finds the source of the screen with a block id; undefined when there is none. */
 export type Lookup = (id: string) => string | undefined;
@@ -36,7 +39,7 @@ export const BLOCK_ID = /[A-Za-z0-9-]+/;
 // any single word, so that a malformed id gets its own error
 const EXTENDS = /^extends\s*:\s*\^?(\S+)\s*$/i;
 
-const DIRECTIVES = new Set(["extends", "remove", "after", "before", "rows", "replace"]);
+const DIRECTIVES = new Set(["extends", "remove", "after", "before", "rows", "replace", "overlay"]);
 const MAX_DEPTH = 8;
 
 function firstLine(source: string): { text: string; line: number } | null {
@@ -87,6 +90,30 @@ function check(tree: SpecNode, errors: ParseError[], variant: boolean): void {
       });
     }
   });
+}
+
+/** Why "grid|row key|column header" names no row or cell of a grid in the tree, if its grid exists. */
+export function addressError(tree: SpecNode, target: string): string | undefined {
+  const [id, row, column, ...more] = target.split("|");
+  if (row === undefined) return;
+  const find = (node: SpecNode): SpecNode | undefined =>
+    node.id === id ? node : node.children.map(find).find(Boolean);
+  const grid = find(tree);
+  if (!grid) return;
+  if (grid.type !== "grid") return `#${id} is not a grid, so it has no rows or cells to name`;
+  if (more.length) return `"#${target}" is not "#${id}|row key" or "#${id}|row key|column header"`;
+  const keys = gridKeys(grid);
+  const miss = (kind: string, all: string[], name: string, list: string) => {
+    const hits = all.filter((k) => k === name).length;
+    if (hits > 1) return `"${name}" matches ${hits} ${kind}s in the grid #${id}`;
+    if (hits) return;
+    const guess = nearest(name, all);
+    return `no ${kind} "${name}" in the grid #${id} (${list}: ${all.filter(Boolean).join(", ") || "none"})${guess ? `; did you mean "${guess}"?` : ""}`;
+  };
+  return (
+    miss("row", keys.rows, row, "row keys") ??
+    (column === undefined ? undefined : miss("column", keys.columns, column, "column headers"))
+  );
 }
 
 // ---------- grid rows ----------
@@ -340,6 +367,22 @@ function resolveAt(
             message: `rows: "${op.text}" is a ${hit.node.type}, not a grid`,
           });
         } else patchRows(hit.node, op, errors, source.replace(/\r/g, "").split("\n"), own);
+        break;
+      }
+      case "overlay": {
+        // "id", or "grid|row key|column header" as flow overlays name a cell
+        const address = ids[0]
+          .split("|")
+          .map((part) => part.trim())
+          .join("|");
+        if (!target(address.split("|")[0], at, "overlay")) break;
+        const wrong = addressError(out, address);
+        if (wrong) {
+          errors.push({ line: at, message: `overlay: ${wrong}` });
+          break;
+        }
+        clash(op.children);
+        out.children.push({ ...op, text: address });
         break;
       }
       case "replace": {
