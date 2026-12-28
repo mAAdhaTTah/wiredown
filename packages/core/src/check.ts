@@ -96,6 +96,13 @@ function treeWarnings(lines: string[]): ParseError[] {
     }
     const [header, ...rows] = gridRows(rowLines);
     for (const row of rows) {
+      if (row.border && !header.border) {
+        out.push({
+          line: at[row.index],
+          message:
+            'a "|" at the start of a row is a table border, so the row starts in the first column; write "_" for an empty first cell',
+        });
+      }
       if (row.cells.length > header.cells.length) {
         out.push({
           line: at[row.index],

@@ -304,6 +304,69 @@ describe("rows", () => {
     const r = run("extends: base\nrows: boards\n  remove Board");
     expect(r.errors[0].message).toContain('no row "Board"');
   });
+
+  it("keeps a table row's first cell selected alone, where a bare * would mark the row", () => {
+    const patched = (base: string, ...patches: string[]) => {
+      const screens: Record<string, string> = { v0: `grid #g\n| A | B |\n${base}` };
+      patches.forEach((p, i) => (screens[`v${i + 1}`] = `extends: v${i}\nrows: g\n  ${p}`));
+      const r = resolve(screens[`v${patches.length}`], { lookup: (id) => screens[id] });
+      return { errors: r.errors, rows: r.tree.children[0].body };
+    };
+    const kept = { errors: [], rows: ["| * _ | Ks"] };
+    expect(patched("| * _ | Ks |", "| = | Ks |")).toEqual(kept);
+    expect(patched("| * _ | Ks |", "| = | Ks |", "| = | Ks |")).toEqual(kept);
+    expect(patched("| _ | Ks |", "| * _ | Ks |")).toEqual(kept);
+    expect(patched("| _ | Ks |", "> | * _ | Ks |").rows).toEqual(["> | * _ | Ks"]);
+    expect(patched("| x | 1 |", "| * Erik | Admin |").rows).toEqual([
+      "| x | 1 |",
+      "| * Erik | Admin",
+    ]);
+    expect(patched("| * Erik | Admin |", "| * Erik | Lead |", "| * Erik | Boss |")).toEqual({
+      errors: [],
+      rows: ["| * Erik | Boss"],
+    });
+  });
+
+  describe("with an empty first cell written _", () => {
+    const base = "grid #g\nNode | Card | Kept\nCheck | Ah | Call\n_ | Ks | Bet 50%";
+    const patch = (...lines: string[]) => {
+      const r = resolve(["extends: base", "rows: g", ...lines].join("\n"), {
+        lookup: () => base,
+      });
+      return { errors: r.errors, rows: r.tree.children[0].body };
+    };
+
+    it("finds the row by its first cell that is not _, and keeps the _", () => {
+      expect(patch("_ | Ks | Bet 75%")).toEqual({
+        errors: [],
+        rows: ["Check | Ah | Call", "_ | Ks | Bet 75%"],
+      });
+      expect(patch("> = | Ks")).toEqual({
+        errors: [],
+        rows: ["Check | Ah | Call", ">_ | Ks | Bet 50%"],
+      });
+    });
+
+    it("adds and removes such a row", () => {
+      expect(patch("_ | Qd | Fold", "remove Ks")).toEqual({
+        errors: [],
+        rows: ["Check | Ah | Call", "_ | Qd | Fold"],
+      });
+    });
+
+    it("selects the empty cell without changing the row's key", () => {
+      const selected = "extends: base\nrows: g\n  = | * _ | Ks";
+      const r = resolve("extends: selected\nrows: g\n  remove Ks", {
+        lookup: (id) => (id === "base" ? "grid #g\n[ ] | A | B\n[ ] | _ | Ks" : selected),
+      });
+      expect(r.errors).toEqual([]);
+      expect(r.tree.children[0].body).toEqual([]);
+    });
+
+    it("changes cells by position, so a patch spells the _ or = it keeps", () => {
+      expect(patch("Ks | Bet 75%").rows[1]).toBe("Ks | Bet 75% | Bet 50%");
+    });
+  });
 });
 
 describe("variant errors", () => {

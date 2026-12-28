@@ -188,6 +188,16 @@ describe("check", () => {
     ]);
   });
 
+  it("warns about a row that starts with | when the header does not", () => {
+    const message =
+      'a "|" at the start of a row is a table border, so the row starts in the first column; write "_" for an empty first cell';
+    expect(check("grid\n  Node | Card\n  | Ks\n  >* | Qd\n  _ | Jc").warnings).toEqual([
+      { line: 3, message },
+      { line: 4, message },
+    ]);
+    expect(check("grid\n  | Node | Card |\n  |---|---|\n  | Ks | x |").warnings).toEqual([]);
+  });
+
   it("skips comment lines", () => {
     expect(check("// {warnin} ⋯\ntext: x").warnings).toEqual([]);
   });
