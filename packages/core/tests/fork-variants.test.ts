@@ -304,6 +304,37 @@ describe("rows", () => {
     const r = run("extends: base\nrows: boards\n  remove Board");
     expect(r.errors[0].message).toContain('no row "Board"');
   });
+  describe("with an empty first cell written _", () => {
+    const base = "grid #g\nNode | Card | Kept\nCheck | Ah | Call\n_ | Ks | Bet 50%";
+    const patch = (...lines: string[]) => {
+      const r = resolve(["extends: base", "rows: g", ...lines].join("\n"), {
+        lookup: () => base,
+      });
+      return { errors: r.errors, rows: r.tree.children[0].body };
+    };
+
+    it("finds the row by its first cell that is not _, and keeps the _", () => {
+      expect(patch("_ | Ks | Bet 75%")).toEqual({
+        errors: [],
+        rows: ["Check | Ah | Call", "_ | Ks | Bet 75%"],
+      });
+      expect(patch("> = | Ks")).toEqual({
+        errors: [],
+        rows: ["Check | Ah | Call", ">_ | Ks | Bet 50%"],
+      });
+    });
+
+    it("adds and removes such a row", () => {
+      expect(patch("_ | Qd | Fold", "remove Ks")).toEqual({
+        errors: [],
+        rows: ["Check | Ah | Call", "_ | Qd | Fold"],
+      });
+    });
+
+    it("changes cells by position, so a patch spells the _ or = it keeps", () => {
+      expect(patch("Ks | Bet 75%").rows[1]).toBe("Ks | Bet 75% | Bet 50%");
+    });
+  });
 });
 
 describe("variant errors", () => {

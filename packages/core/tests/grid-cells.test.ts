@@ -87,3 +87,41 @@ describe("a grid's row and cell boxes", () => {
     expect(draw("grid\nA | B\nx | 1").boxes).toEqual({});
   });
 });
+
+describe("a grid cell that is _", () => {
+  const x = (source: string, text: string) => {
+    const op = draw(source).ops.find((o) => o.kind === "text" && o.text === text);
+    return op?.kind === "text" ? op.x : undefined;
+  };
+
+  it("is drawn empty, so a row can start under the second column", () => {
+    const source = "grid\nNode | Card | Kept\nCheck | Ah | Call\n_ | Ks | Bet 50%";
+    expect(texts(source)).toEqual(["Node", "Card", "Kept", "Check", "Ah", "Call", "Ks", "Bet 50%"]);
+    expect(x(source, "Ks")).toBe(x(source, "Card"));
+    expect(x(source, "Bet 50%")).toBe(x(source, "Kept"));
+  });
+
+  it("is empty in any column, in a comma grid and in a table", () => {
+    expect(texts("grid\nA, B, C\n_, _, x")).toEqual(["A", "B", "C", "x"]);
+    expect(texts("grid\n| A | B |\n| _ | x |")).toEqual(["A", "B", "x"]);
+  });
+
+  it("may be selected, and \\_ keeps the underscore as text", () => {
+    const source = "grid #g\nA | B\nx | * _\ny | \\_";
+    expect(fills(source)).toEqual([expect.objectContaining(draw(source).boxes["g|x|B"])]);
+    expect(texts(source)).toEqual(["A", "B", "x", "y", "_"]);
+  });
+
+  it("is not part of longer text", () => {
+    expect(texts("grid\nA | B\n_x | a_b")).toEqual(["A", "B", "_x", "a_b"]);
+  });
+
+  it("is not the row's key", () => {
+    expect(Object.keys(draw("grid #g\nNode | Card\n_ | Ks").boxes)).toEqual([
+      "g|Ks",
+      "g|Ks|Node",
+      "g|Ks|Card",
+      "g",
+    ]);
+  });
+});

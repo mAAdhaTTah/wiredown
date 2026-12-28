@@ -49,6 +49,9 @@ function wrapCell(ctx: DrawContext, cell: Cell, inner: number): Label[] {
   return wrapLabel(ctx, cell.label, Math.max(room, 1));
 }
 
+/** A cell that is only this is drawn empty; "\\_" is the underscore itself. */
+export const BLANK = "_";
+
 /**
  * A grid's lines split into cells, without markdown |---| lines. Cells
  * split on | if any line has one, else on commas; `index` is the row's
@@ -70,9 +73,11 @@ export function gridRows(lines: string[]) {
       selected = true;
       s = s.slice(1).trim();
     }
+    // a leading | is a markdown table's border, not an empty first cell
+    const border = usePipe && s.startsWith("|");
     if (usePipe) s = s.replace(/^\|/, "").replace(/\|$/, "");
     const cells = (usePipe ? s.split("|") : s.split(",")).map((t) => t.trim());
-    return { index, selected, hi, cells };
+    return { index, selected, hi, border, cells };
   });
 }
 
@@ -84,7 +89,7 @@ export function gridRows(lines: string[]) {
 export function gridKeys(node: SpecNode): { rows: string[]; columns: string[] } {
   const [header, ...rows] = gridRows(contentLines(node));
   return {
-    rows: rows.map((r) => r.cells.find((c) => c && !parseCheck(c)) ?? ""),
+    rows: rows.map((r) => r.cells.find((c) => c && c !== BLANK && !parseCheck(c)) ?? ""),
     columns: header?.cells ?? [],
   };
 }
@@ -98,7 +103,8 @@ export const grid: Component = (ctx, node, x, y, slot) => {
     cells: cells.map((raw): Cell => {
       // "*" before a cell's content selects the cell; "\*" keeps the star as text
       const selected = /^\*\s*\S/.test(raw);
-      const t = selected ? raw.slice(1).trim() : raw.replace(/^\\\*/, "*");
+      const marked = selected ? raw.slice(1).trim() : raw.replace(/^\\\*/, "*");
+      const t = marked === BLANK ? "" : marked === "\\" + BLANK ? BLANK : marked;
       const cb = parseCheck(t);
       if (cb) return { check: true, ...cb, selected, m: ctx.measure(cb.label), lines: [] };
       const lab = measureLabel(ctx, t);

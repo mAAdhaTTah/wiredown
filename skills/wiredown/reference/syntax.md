@@ -20,15 +20,20 @@ menu lines are label | shortcut.
 
 Grids fill their container by default; (fit) opts out. The first row is the
 header. Cells split on |, or commas when no row uses |. [x] and [ ] cells
-draw checked and unchecked boxes. Prefix a row with * for selection, > for
-an action outline, or >* for both (put a space before the first cell).
+draw checked and unchecked boxes. A cell that is only _ is drawn empty, and
+\_ is the underscore itself. Start a row with _ to leave its first cell
+empty (_ | Ks | Bet 50%): a | there is a markdown table's border, not an
+empty cell. Prefix a row with * for selection, > for an action outline, or
+>* for both (put a space before the first cell).
 Start a cell with * to select that cell alone, as for a chosen option
 (Ks | * 41% | 22%); \* keeps a leading star as text. At the start of a row
 the mark is the row's, so the first cell alone takes it only in a table row
 (| * Anna | Admin |).
 Numeric data cells align right. Rows shorter than the header are accepted.
 In a variant's rows: patch, the row key is the first cell that is not a
-checkbox or =, and must match exactly one row (no match adds the row).
+checkbox, _ or =, and must match exactly one row (no match adds the row).
+Cells change by position, so a patch writes the _ or = of each cell before
+the one it changes.
 Change each row at most once per patch. = keeps a cell and remove <row-key>
 removes a row. A patch may leave out the checkbox cell, and then starts at
 the key column; a new row gets an unchecked box when the last row has one.
