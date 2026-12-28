@@ -1,58 +1,143 @@
 # Wiredown
 
-Wiredown is a toolkit for low-fidelity UX wireframes written as text,
-rendered as hand-drawn Excalidraw sketches, and composed into user-flow
-drawings. It is built to be written mostly by an AI coding agent and reviewed
-by a person in Obsidian and in a Git forge.
+Wiredown turns a few lines of text into a hand-drawn wireframe. Write a
+screen in a Markdown code block, and it is drawn as an
+[Excalidraw](https://excalidraw.com) sketch in Obsidian, on Gitea, or from
+the command line. Connect screens into user-flow drawings that follow the
+text when it changes.
 
-Packages are listed below. `@wiredown/gitea` is tested on a real Gitea
-(`pnpm test:gitea`).
+It suits work where a coding agent drafts the screens and a person reviews
+them: the text is short enough to write reliably and to read in a diff, and
+the agent can check and render its own work without a browser.
 
-| Package                | Purpose                                                                     |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `@wiredown/core`       | Parser, variants, layout, text metrics, and validation                      |
-| `@wiredown/excalidraw` | Excalidraw elements and headless SVG and PNG export                         |
-| `@wiredown/cli`        | `wiredown check`, `render` to SVG or PNG, `flow` commands and `lint` for CI |
-| `@wiredown/obsidian`   | Obsidian code-block processor                                               |
-| `@wiredown/gitea`      | Script that renders blocks and flows on Gitea's pages                       |
+## A screen is a few lines of text
 
-## Development
-
-Install the pinned tools with mise, then run:
-
-```sh
-mise install
-pnpm install
-pnpm format:check
-pnpm lint
-pnpm typecheck
-pnpm build
-pnpm test
+````markdown
+```wiredown
+window: Sign in
+  heading: Welcome back
+  alert: {info} New here? [Create an account] #notice
+  form:
+    field: Email | input: ada@example.com #email
+    field: Password | password: #password
+    checkbox: Remember me
+  row:
+    link: Forgot password?
+    button: *Sign in #submit
 ```
 
-`pnpm format` applies formatting. Build and typecheck run each package's
-scripts; tests run all package projects through the root Vitest config.
-After a build, `pnpm exec wiredown` runs the CLI from the repository root.
+^sign-in
+````
 
-`pnpm test:obsidian` builds the wiredown Obsidian plugin, then opens flows
-in real Obsidian with it and the Excalidraw plugin, headless. It checks that
-the Excalidraw plugin reads them as `parseFlow` does and keeps what
-`serializeFlow` wrote when it saves, that flows built by commands keep
-their frames where Obsidian draws the screens and save lint-clean with
-nothing to refresh, and what the wiredown plugin draws in notes. It downloads the versions pinned in
-`packages/excalidraw/tests/obsidian/obsidian.ts` on first run and needs
-Linux x64. CI runs it too.
-TypeScript 6 is used because typescript-eslint does not yet support
-TypeScript 7.
+<img src="docs/example/sign-in.png" alt="The sign-in screen drawn as a sketch" width="367">
 
-Packages extend `tsconfig.base.json` and build with Vite to `dist/`.
-The Obsidian plugin and `@wiredown/gitea` are bundles. The plugin's dist
-folder is installable; `@wiredown/gitea`'s dist is a Gitea custom directory,
-installed by copying it into `$GITEA_CUSTOM`.
+One component per line, children indented. `#id` names a component so that
+flows and variants can point at it, and `^sign-in` names the screen. The
+[syntax reference](skills/wiredown/reference/syntax.md) lists every
+component.
 
-The design and syntax proposal live in `docs/prds/initial-implementation/`.
-[packages/evals](packages/evals/README.md) holds a manual eval of how well a
-model writes screens from the skill's reference (`pnpm eval`; never run in CI).
+A second state of a screen is a variant: it says only what changes.
+
+````markdown
+```wiredown
+extends: sign-in
+replace: notice
+  alert: {warning} That password is not right. [Reset it]
+replace: password
+  field: Password | password: (invalid)
+```
+
+^sign-in-wrong-password
+````
+
+## Screens connect into flows
+
+A flow is an ordinary Excalidraw drawing that embeds screens by id. The CLI
+places the screens, arrows, highlights and notes, and you can still open the
+drawing in Excalidraw and edit it by hand. When a screen's text changes,
+`wiredown flow refresh` updates the flows that show it.
+
+![A flow from the sign-in screen to its wrong-password state](docs/example/sign-in-flow.png)
+
+The screens and the flow above are in [docs/example](docs/example).
+
+## Get started
+
+### Command line
+
+The CLI needs Node 22.12 or later.
+
+```sh
+npm install --save-dev @wiredown/cli
+```
+
+Put screens in a Markdown file, then check and draw them:
+
+```sh
+npx wiredown check screens.md
+npx wiredown render screens.md --format png --out out
+```
+
+Build a flow from two screens and draw it:
+
+```sh
+npx wiredown flow new flows/sign-in.excalidraw.md sign-in sign-in-wrong-password --screens screens.md
+npx wiredown render flows/sign-in.excalidraw.md --format png --out out
+```
+
+`wiredown lint` checks every screen and flow under a directory, for CI. The
+[CLI README](packages/cli/README.md) describes each command and its JSON
+output. To run the CLI without installing it, use `npx @wiredown/cli`; the
+unscoped npm package `wiredown` is an unrelated project.
+
+### With a coding agent
+
+Wiredown ships an agent skill that teaches the syntax and the workflow:
+write, check, render, look at the picture, then build the flow. With the CLI
+installed in the project, run:
+
+```sh
+npx wiredown skill
+```
+
+This copies the skill to `.agents/skills/wiredown` and links it from
+`.claude/skills` and other agent folders. `npx skills add mAAdhaTTah/wiredown`
+installs it straight from this repository instead.
+
+### In Obsidian
+
+The plugin draws `wiredown` blocks in your notes and in flow drawings. It
+needs the Excalidraw community plugin. Download `main.js`, `manifest.json`
+and `styles.css` from the latest
+[release](https://github.com/mAAdhaTTah/wiredown/releases) into
+`<vault>/.obsidian/plugins/wiredown/`, then enable Wiredown in Community
+plugins. See the [plugin README](packages/obsidian/README.md).
+
+### On Gitea
+
+`@wiredown/gitea` is a script for a self-hosted Gitea that draws `wiredown`
+blocks and flows on its pages. It is not published: build it from a checkout
+and copy it into Gitea's custom directory, as its
+[README](packages/gitea/README.md) describes. Forges that do not allow
+custom scripts, such as github.com, can show committed PNG or SVG renders.
+
+## Packages
+
+| Package                                       | Purpose                                              |
+| --------------------------------------------- | ---------------------------------------------------- |
+| [`@wiredown/cli`](packages/cli)               | The `wiredown` command: check, render, flow and lint |
+| [`@wiredown/core`](packages/core)             | Parser, variants, layout and validation, with no DOM |
+| [`@wiredown/excalidraw`](packages/excalidraw) | Excalidraw elements and headless SVG and PNG export  |
+| [`@wiredown/obsidian`](packages/obsidian)     | The Obsidian plugin                                  |
+| [`@wiredown/gitea`](packages/gitea)           | The script for Gitea's pages                         |
+
+The first three are on npm. The Obsidian plugin's files are attached to each
+GitHub release. All four share one version.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to set up the repository and run the
+tests.
 
 ## Credit
 
@@ -60,34 +145,3 @@ Wiredown's core (`packages/core`) is forked from
 [Sketchdown](https://github.com/magnushaggren/sketchdown) at commit `e790382`,
 by Magnus Haggren. Wiredown is MIT licensed; the upstream copyright notice
 is preserved in [packages/core/LICENSE](packages/core/LICENSE).
-
-## Agent skill
-
-[skills/wiredown](skills/wiredown/SKILL.md) guides agents writing screens and
-flows; the `wiredown` CLI must be on PATH. The directory is self-contained
-at use time, and `@wiredown/cli` ships a copy in `dist/skills/wiredown`.
-Install it in a project in one of these ways:
-
-- `wiredown skill` copies the CLI's copy to `.agents/skills/wiredown` and
-  links it from `.claude/skills` and other agent folders (see the
-  [CLI README](packages/cli/README.md#skill)).
-- `npx skills add mAAdhaTTah/wiredown` installs it from this repository.
-- With `@wiredown/cli` a dependency of the project,
-  `npx skills experimental_sync` links the installed package's copy.
-
-After building, run `pnpm skill` to regenerate its syntax reference:
-`reference/syntax.md` (the grammar, escapes and an index) and one file per
-component category under `reference/components/`. The component sections
-come from core's catalog; the categories, grammar, escapes and variants
-text are written in `scripts/skill.mjs`, where tests check its examples.
-Tests fail if the committed reference is out of date.
-
-Run `pnpm metrics` to regenerate Excalifont advance widths from the installed
-`@excalidraw/utils` font. After building, run
-`node packages/core/scripts/check-metrics.mjs` with Playwright Chromium
-installed to check sample canvas widths. Kerning retains browser-measured
-ASCII pairs; the generator does not regenerate those measurements.
-
-The Excalidraw main entry has only browser-safe dependencies. Its Node-only
-packages are optional peers, installed by the CLI and as adapter development
-dependencies. Consumers of `@wiredown/excalidraw/node` must install them.
