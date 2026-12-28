@@ -3,7 +3,7 @@ export { formatError, nearest, parse } from "./parse";
 export { CATALOG, COMMON_FLAGS } from "./catalog";
 export type { CatalogEntry } from "./catalog";
 export { gridKeys } from "./components/grid";
-export { extendsId, resolve, serialize } from "./variants";
+export { addressError, extendsId, resolve, serialize } from "./variants";
 export type { Lookup, ResolveOptions } from "./variants";
 export {
   ASCENT,

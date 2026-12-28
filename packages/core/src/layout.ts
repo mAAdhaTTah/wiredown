@@ -108,7 +108,9 @@ export function layout(
   origin: { x: number; y: number },
   env: LayoutEnv,
 ): LayoutResult {
-  tree = layoutDefaults(tree);
+  // a variant's overlay: lines are drawn last, out of the flow
+  const overlays = tree.children.filter((c) => c.type === "overlay");
+  tree = layoutDefaults({ ...tree, children: tree.children.filter((c) => c.type !== "overlay") });
   const ops: DrawOp[] = [];
   const boxes: Record<string, Box> = {};
   const textStyle: TextStyle = { fontSize: env.style.fontSize, fontFamily: env.style.fontFamily };
@@ -228,5 +230,23 @@ export function layout(
     },
   };
   const size = ctx.draw(tree, origin.x, origin.y);
+  for (const overlay of overlays) {
+    const at = boxes[overlay.text];
+    if (!at) continue;
+    const gap = ctx.theme.gap.stack;
+    ctx.dry = true;
+    const { w } = ctx.stack(overlay.children, 0, 0, gap);
+    ctx.dry = false;
+    // under its target, left edges in line, but not past the right edge of
+    // the cell's grid, or of the screen for a component
+    const grid = boxes[overlay.text.split("|")[0]];
+    const within = overlay.text.includes("|") ? grid : { x: origin.x, w: size.w };
+    const x = Math.max(within.x, Math.min(at.x, within.x + within.w - w));
+    const y = at.y + at.h;
+    const drawn = ctx.stack(overlay.children, x, y, gap);
+    // the screen grows to hold an overlay; the frames inside it do not
+    size.w = Math.max(size.w, x + drawn.w - origin.x);
+    size.h = Math.max(size.h, y + drawn.h - origin.y);
+  }
   return { ops, size, boxes };
 }

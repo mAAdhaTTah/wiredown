@@ -92,4 +92,4 @@ Read only the files for the components a screen uses.
 - [Inputs and actions](components/inputs.md): `button`, `buttons`, `input`, `search`, `password`, `textarea`, `dropdown`, `checkbox`, `radio`, `toggle`, `slider`
 - [Text, media and feedback](components/content.md): `text`, `heading`, `h2`, `paragraph`, `link`, `icon`, `avatar`, `image`, `placeholder`, `alert`, `progress`, `tooltip`, `spin`
 - [Data and navigation](components/data.md): `grid`, `tree`, `nav`, `menu`, `breadcrumb`, `pagination`
-- [Variants](components/variants.md): `extends`, `replace`, `remove`, `after`, `before`, `rows`
+- [Variants](components/variants.md): `extends`, `replace`, `remove`, `after`, `before`, `rows`, `overlay`
