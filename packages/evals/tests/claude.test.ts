@@ -1,20 +1,13 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { ClaudeError, runClaude } from "../src/claude";
+import { ClaudeError, parseEvents, readTranscript, runClaude } from "../src/claude";
 
-// A stand-in `claude` on a temp PATH. It logs what it was given and answers
-// according to STUB_MODE.
+// A stand-in `claude` on a temp PATH. It logs what it was given and prints
+// the events STUB_MODE names, one JSON object per line.
 const bin = mkdtempSync(join(tmpdir(), "wiredown-stub-"));
+const cwd = mkdtempSync(join(tmpdir(), "wiredown-stub-cwd-"));
 const log = join(bin, "log.json");
 writeFileSync(
   join(bin, "claude"),
@@ -26,14 +19,30 @@ process.stdin.on("end", () => {
   fs.writeFileSync(${JSON.stringify(log)}, JSON.stringify({
     args: process.argv.slice(2),
     cwd: process.cwd(),
-    files: fs.readdirSync(process.cwd()),
     input,
     claudecode: process.env.CLAUDECODE ?? null,
     config: process.env.CLAUDE_CONFIG_DIR ?? null,
+    marker: process.env.STUB_MARKER ?? null,
   }));
   const mode = process.env.STUB_MODE;
-  const result = (r, extra = {}) => console.log(JSON.stringify({ type: "result", result: r, ...extra }));
+  const say = (event) => console.log(JSON.stringify(event));
+  const result = (r, extra = {}) => say({ type: "result", result: r, ...extra });
   if (mode === "ok") {
+    say({ type: "system", subtype: "init", skills: ["wiredown", "other"] });
+    say({ type: "assistant", message: { content: [
+      { type: "text", text: "Checking." },
+      { type: "tool_use", id: "t1", name: "Bash", input: { command: "wiredown check screens.md" } },
+    ] } });
+    say({ type: "user", message: { content: [
+      { type: "tool_result", tool_use_id: "t1", is_error: true, content: "Exit code 1\\nscreens.md: 1 error" },
+    ] } });
+    say({ type: "assistant", message: { content: [
+      { type: "tool_use", id: "t2", name: "Read", input: { file_path: "out/a.png" } },
+    ] } });
+    say({ type: "user", message: { content: [
+      { type: "tool_result", tool_use_id: "t2", content: [{ type: "text", text: "an image" }, { type: "image" }] },
+    ] } });
+    console.log("not json");
     result("reply to: " + input, {
       is_error: false,
       total_cost_usd: 0.002,
@@ -49,15 +58,11 @@ process.stdin.on("end", () => {
   } else if (mode === "empty") {
     result("  ");
   } else if (mode === "nonstring") {
-    console.log(JSON.stringify({ result: 42 }));
-  } else if (mode === "noresult") {
-    console.log(JSON.stringify({ type: "result", is_error: false }));
+    say({ type: "result", result: 42 });
   } else if (mode === "badcost") {
     result("fine", { total_cost_usd: "cheap" });
-  } else if (mode === "array") {
-    console.log("[1, 2]");
-  } else if (mode === "text") {
-    console.log("plain text, not JSON");
+  } else if (mode === "noresult") {
+    say({ type: "assistant", message: { content: [{ type: "text", text: "hm" }] } });
   } else if (mode === "hang") {
     setTimeout(() => {}, 60000);
   }
@@ -65,93 +70,132 @@ process.stdin.on("end", () => {
 `,
 );
 chmodSync(join(bin, "claude"), 0o755);
-afterAll(() => rmSync(bin, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(bin, { recursive: true, force: true });
+  rmSync(cwd, { recursive: true, force: true });
+});
 
-const call = (mode: string, timeoutMs = 10_000) =>
+const run = (mode: string, options: { timeoutMs?: number; tools?: string[] } = {}) =>
   runClaude("hello", {
-    model: "haiku",
-    timeoutMs,
+    model: "test-model",
+    timeoutMs: options.timeoutMs ?? 10_000,
+    cwd,
+    tools: options.tools ?? ["Bash", "Read"],
     env: {
       PATH: bin + delimiter + process.env.PATH,
       STUB_MODE: mode,
+      STUB_MARKER: "kept",
       CLAUDECODE: "1",
-      CLAUDE_CONFIG_DIR: "/config",
+      CLAUDE_CONFIG_DIR: "/login",
     },
   });
-const logged = () => JSON.parse(readFileSync(log, "utf8"));
+
+const logged = () =>
+  JSON.parse(readFileSync(log, "utf8")) as Record<string, string | null> & { args: string[] };
 
 describe("runClaude", () => {
-  it("sends the prompt on stdin to a clean headless call and reads the JSON result", async () => {
-    await expect(call("ok")).resolves.toEqual({
-      text: "reply to: hello",
-      usage: { inputTokens: 123, outputTokens: 7, costUsd: 0.002, model: "claude-test-1" },
+  it("returns the reply, the tool calls with their results, the skills and the usage", async () => {
+    const reply = await run("ok");
+    expect(reply.text).toBe("reply to: hello");
+    expect(reply.skills).toEqual(["wiredown", "other"]);
+    expect(reply.calls).toEqual([
+      {
+        tool: "Bash",
+        input: { command: "wiredown check screens.md" },
+        output: "Exit code 1\nscreens.md: 1 error",
+        isError: true,
+      },
+      {
+        tool: "Read",
+        input: { file_path: "out/a.png" },
+        output: "an image\n(image)",
+        isError: false,
+      },
+    ]);
+    expect(reply.usage).toEqual({
+      inputTokens: 123,
+      outputTokens: 7,
+      costUsd: 0.002,
+      model: "claude-test-1",
     });
-    const { args, cwd, files, input, claudecode, config } = logged();
+  });
+
+  it("runs in the given directory as a session of its own, with only project settings", async () => {
+    await run("ok");
+    const { args, cwd: ranIn, input, claudecode, config, marker } = logged();
+    expect(realpathSync(ranIn!)).toBe(realpathSync(cwd));
+    expect(input).toBe("hello");
     expect(args).toEqual([
       "-p",
       "--model",
-      "haiku",
+      "test-model",
       "--output-format",
-      "json",
+      "stream-json",
+      "--verbose",
       "--tools",
-      "",
-      "--safe-mode",
+      "Bash,Read",
+      "--allowedTools",
+      "Bash,Read",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "project",
       "--no-session-persistence",
-      "--system-prompt",
-      expect.any(String),
     ]);
-    expect(input).toBe("hello");
-    // an empty temp directory, not this repo, and not tied to the parent session
-    // process.cwd() is a real path (/private/var/... on macOS); tmpdir() may not be
-    expect(cwd.startsWith(realpathSync(tmpdir()))).toBe(true);
-    expect(files).toEqual([]);
+    // the parent session's marker is dropped; the login and other variables stay
     expect(claudecode).toBeNull();
-    expect(config).toBe("/config");
+    expect(config).toBe("/login");
+    expect(marker).toBe("kept");
   });
 
-  it("fails on a non-zero exit with what claude printed", async () => {
-    await expect(call("exit")).rejects.toThrow(
-      new ClaudeError("claude -p failed (exit 1): Not logged in. Run claude to log in."),
-    );
-    await expect(call("error")).rejects.toThrow(
-      "claude -p failed (exit 1): There's an issue with the selected model.",
-    );
+  it("gives a session without tools no tools and no allow list", async () => {
+    await run("ok", { tools: [] });
+    const { args } = logged();
+    expect(args[args.indexOf("--tools") + 1]).toBe("");
+    expect(args).not.toContain("--allowedTools");
   });
 
-  it("fails on an empty reply or output that is not JSON", async () => {
-    await expect(call("empty")).rejects.toThrow("claude -p returned an empty reply");
-    await expect(call("text")).rejects.toThrow(
-      "claude -p printed no JSON result: plain text, not JSON",
-    );
+  it.each([
+    ["exit", /exit 1.*Not logged in/s],
+    ["error", /issue with the selected model/],
+    ["empty", /empty reply/],
+    ["nonstring", /non-string reply \(number\)/],
+    ["badcost", /non-numeric "total_cost_usd"/],
+    ["noresult", /printed no result/],
+  ])("fails as a ClaudeError on %s", async (mode, message) => {
+    const failure = await run(mode).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(ClaudeError);
+    expect((failure as Error).message).toMatch(message);
   });
 
-  it("fails, without crashing, on a JSON result of the wrong shape", async () => {
-    await expect(call("nonstring")).rejects.toThrow(
-      new ClaudeError("claude -p's result has a non-string reply (number)"),
-    );
-    await expect(call("noresult")).rejects.toThrow(
-      new ClaudeError("claude -p's result has no reply text"),
-    );
-    await expect(call("badcost")).rejects.toThrow(
-      new ClaudeError('claude -p\'s result has a non-numeric "total_cost_usd"'),
-    );
-    await expect(call("array")).rejects.toThrow("claude -p printed no JSON result: [1, 2]");
+  it("times out", async () => {
+    await expect(run("hang", { timeoutMs: 300 })).rejects.toThrow(/timed out after 300 ms/);
   });
 
-  it("removes its temp directory on every path", async () => {
-    for (const mode of ["ok", "exit", "nonstring", "noresult", "empty"]) {
-      await call(mode).catch(() => {});
-      expect(existsSync(logged().cwd), mode).toBe(false);
-    }
+  it("says so when claude is not on PATH", async () => {
+    const failure = runClaude("hello", {
+      model: "m",
+      timeoutMs: 1000,
+      cwd,
+      tools: [],
+      command: "wiredown-no-such-claude",
+    });
+    await expect(failure).rejects.toThrow(/was not found on PATH/);
   });
+});
 
-  it("fails on a timeout", async () => {
-    await expect(call("hang", 300)).rejects.toThrow("claude -p timed out after 300 ms");
-  });
-
-  it("fails when claude is not on PATH", async () => {
-    await expect(
-      runClaude("x", { model: "haiku", timeoutMs: 1000, command: "no-such-claude-binary" }),
-    ).rejects.toThrow('"no-such-claude-binary" was not found on PATH or is not executable');
+describe("readTranscript", () => {
+  it("leaves a call without a result empty and ignores a result without a call", () => {
+    const events = parseEvents(
+      [
+        '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Bash","input":{}}]}}',
+        '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"zz","content":"stray"}]}}',
+        "[1, 2]",
+      ].join("\n"),
+    );
+    expect(events).toHaveLength(2);
+    expect(readTranscript(events)).toEqual({
+      skills: [],
+      calls: [{ tool: "Bash", input: {}, output: "", isError: false }],
+    });
   });
 });

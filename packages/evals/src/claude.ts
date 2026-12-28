@@ -1,7 +1,4 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 export interface Usage {
   inputTokens: number;
@@ -10,45 +7,69 @@ export interface Usage {
   model?: string;
 }
 
-export interface ClaudeReply {
+/** One tool call of the session, with what the tool answered. */
+export interface ToolCall {
+  tool: string;
+  input: Record<string, unknown>;
+  /** The tool's result as text; images are named, not included. */
+  output: string;
+  /** A failed call; for Bash, a non-zero exit. */
+  isError: boolean;
+}
+
+export interface ClaudeRun {
+  /** The final reply. */
   text: string;
-  usage?: Usage;
+  calls: ToolCall[];
+  /** Skills the session loaded, as its first event lists them. */
+  skills: string[];
+  usage: Usage;
 }
 
 export interface ClaudeOptions {
   model: string;
   timeoutMs: number;
+  /** The session's working directory. */
+  cwd: string;
+  /** Built-in tools the session gets, all allowed without asking; none leaves text only. */
+  tools: string[];
+  /** Replaces Claude Code's system prompt. */
+  systemPrompt?: string;
   /** The executable; found on PATH. */
   command?: string;
-  /** Extra environment, e.g. a PATH for tests. */
+  /** Extra environment, e.g. the PATH that holds wiredown. */
   env?: NodeJS.ProcessEnv;
 }
 
 /** A failed call: non-zero exit, timeout, an error result or an empty reply. */
 export class ClaudeError extends Error {}
 
-/** The system prompt of every call; the task prompt carries the syntax reference. */
-export const SYSTEM_PROMPT =
-  "You write wireframe specs. Answer with exactly what the user asks for, in the format they ask for.";
-
 /**
- * Print mode, one turn, no tools, no customizations: safe mode skips
- * CLAUDE.md, skills, plugins, hooks and MCP servers, and the call runs in an
- * empty temp directory so nothing from this repo reaches the model. The
- * subscription login is used as is; nothing here needs an API key.
+ * Print mode with a transcript (one JSON event per line). Only the project's
+ * own settings and skills load: no user settings, plugins, hooks or MCP
+ * servers, so the session sees what its directory holds and nothing of the
+ * machine it runs on. The subscription login is used as is; nothing here
+ * needs an API key.
  */
-export const claudeArgs = (model: string) => [
+export const claudeArgs = ({
+  model,
+  tools,
+  systemPrompt,
+}: Pick<ClaudeOptions, "model" | "tools" | "systemPrompt">) => [
   "-p",
   "--model",
   model,
   "--output-format",
-  "json",
+  "stream-json",
+  "--verbose",
   "--tools",
-  "",
-  "--safe-mode",
+  tools.join(","),
+  ...(tools.length ? ["--allowedTools", tools.join(",")] : []),
+  "--strict-mcp-config",
+  "--setting-sources",
+  "project",
   "--no-session-persistence",
-  "--system-prompt",
-  SYSTEM_PROMPT,
+  ...(systemPrompt === undefined ? [] : ["--system-prompt", systemPrompt]),
 ];
 
 // Variables that tie a process to the Claude Code session that started it.
@@ -73,15 +94,6 @@ const tail = (text: string) => text.trim().split("\n").slice(-5).join("\n");
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-function parse(stdout: string): Record<string, unknown> | undefined {
-  try {
-    const json: unknown = JSON.parse(stdout);
-    return isRecord(json) ? json : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** An optional number field; anything else but absence is a malformed result. */
 function count(record: Record<string, unknown>, key: string): number | undefined {
   const value = record[key];
@@ -92,8 +104,8 @@ function count(record: Record<string, unknown>, key: string): number | undefined
   return value;
 }
 
-/** The reply in a successful JSON result, its fields validated. */
-export function readResult(json: Record<string, unknown>): ClaudeReply {
+/** The reply and usage in the final `result` event, its fields validated. */
+function readResult(json: Record<string, unknown>): Pick<ClaudeRun, "text" | "usage"> {
   if (typeof json.result !== "string") {
     throw new ClaudeError(
       json.result === undefined
@@ -120,6 +132,66 @@ export function readResult(json: Record<string, unknown>): ClaudeReply {
       ...(models.length ? { model: models.join(", ") } : {}),
     },
   };
+}
+
+/** A tool result's content as text: a string, or blocks of text and images. */
+function resultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((block: unknown) =>
+      isRecord(block) ? (typeof block.text === "string" ? block.text : `(${block.type})`) : "",
+    )
+    .join("\n");
+}
+
+const blocks = (event: Record<string, unknown>): Record<string, unknown>[] =>
+  isRecord(event.message) && Array.isArray(event.message.content)
+    ? event.message.content.filter(isRecord)
+    : [];
+
+/** The events of a `--output-format stream-json` session; lines that are not JSON objects are skipped. */
+export function parseEvents(stdout: string): Record<string, unknown>[] {
+  return stdout.split("\n").flatMap((line) => {
+    try {
+      const json: unknown = JSON.parse(line);
+      return isRecord(json) ? [json] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** The session's loaded skills and its tool calls, each with its result, in order. */
+export function readTranscript(
+  events: Record<string, unknown>[],
+): Pick<ClaudeRun, "calls" | "skills"> {
+  const calls: ToolCall[] = [];
+  const byId = new Map<unknown, ToolCall>();
+  let skills: string[] = [];
+  for (const event of events) {
+    if (event.type === "system" && event.subtype === "init" && Array.isArray(event.skills)) {
+      skills = event.skills.filter((s) => typeof s === "string");
+    }
+    for (const block of blocks(event)) {
+      if (event.type === "assistant" && block.type === "tool_use") {
+        const call = {
+          tool: String(block.name),
+          input: isRecord(block.input) ? block.input : {},
+          output: "",
+          isError: false,
+        };
+        calls.push(call);
+        byId.set(block.id, call);
+      } else if (event.type === "user" && block.type === "tool_result") {
+        const call = byId.get(block.tool_use_id);
+        if (!call) continue;
+        call.output = resultText(block.content);
+        call.isError = block.is_error === true;
+      }
+    }
+  }
+  return { calls, skills };
 }
 
 interface Exit {
@@ -172,31 +244,31 @@ function spawnClaude(
 }
 
 /**
- * Run one prompt through `claude -p`, the prompt on stdin. Every failure is
- * a ClaudeError, and the temp directory is removed on every path.
+ * Run one prompt through `claude -p` in `cwd`, the prompt on stdin, and
+ * return its reply with every tool call it made. Every failure is a
+ * ClaudeError.
  */
-export async function runClaude(prompt: string, options: ClaudeOptions): Promise<ClaudeReply> {
-  const { model, timeoutMs, command = "claude" } = options;
+export async function runClaude(prompt: string, options: ClaudeOptions): Promise<ClaudeRun> {
+  const { timeoutMs, cwd, command = "claude" } = options;
   const env = { ...process.env, ...options.env };
   for (const name of PARENT_SESSION) delete env[name];
-  const cwd = mkdtempSync(join(tmpdir(), "wiredown-eval-"));
+  let exit: Exit;
   try {
-    const exit = await spawnClaude(command, claudeArgs(model), prompt, cwd, env, timeoutMs);
-    if (exit.timedOut) throw new ClaudeError(`claude -p timed out after ${timeoutMs} ms`);
-    const json = parse(exit.stdout);
-    if (exit.code !== 0 || json?.is_error === true) {
-      const why =
-        (typeof json?.result === "string" && json.result) ||
-        tail(exit.stderr) ||
-        tail(exit.stdout) ||
-        `signal ${exit.signal}`;
-      throw new ClaudeError(`claude -p failed (exit ${exit.code}): ${why}`);
-    }
-    if (!json) throw new ClaudeError(`claude -p printed no JSON result: ${tail(exit.stdout)}`);
-    return readResult(json);
+    exit = await spawnClaude(command, claudeArgs(options), prompt, cwd, env, timeoutMs);
   } catch (error) {
     throw error instanceof ClaudeError ? error : new ClaudeError(String(error));
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
   }
+  if (exit.timedOut) throw new ClaudeError(`claude -p timed out after ${timeoutMs} ms`);
+  const events = parseEvents(exit.stdout);
+  const result = events.filter((event) => event.type === "result").at(-1);
+  if (exit.code !== 0 || result?.is_error === true) {
+    const why =
+      (typeof result?.result === "string" && result.result) ||
+      tail(exit.stderr) ||
+      tail(exit.stdout) ||
+      `signal ${exit.signal}`;
+    throw new ClaudeError(`claude -p failed (exit ${exit.code}): ${why}`);
+  }
+  if (!result) throw new ClaudeError(`claude -p printed no result: ${tail(exit.stdout)}`);
+  return { ...readResult(result), ...readTranscript(events) };
 }
