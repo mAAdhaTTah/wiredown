@@ -1,146 +1,141 @@
 # @wiredown/evals
 
-A manual eval of how well a model writes wiredown screens from the skill's
-syntax reference. It is never part of `pnpm test` or CI, and it costs money
-(or subscription usage) each time it runs.
+Manual evals of the whole workflow: does an agent that has the wiredown skill
+and CLI write good screens and flows, and fix what the CLI reports without
+wasted steps? They are never part of `pnpm test` or CI, and they cost money
+(or subscription usage) each time they run.
 
-It is a start: the model gets the reference as text, with no tools, and is
-scored on whether its screens check clean. Evaluating the whole workflow (an
-agent using the skill and the CLI to produce flows, judged against a quality
-bar) is issue #48.
+## What a case is
 
-> **Limitation: the PRD is synthetic.** `fixtures/prd.md` is a PRD written
-> for this eval (scheduled report exports in a fictional analytics app),
-> deliberately not the team-members example the skill uses. Point the eval
-> at a real PRD with `WIREDOWN_EVAL_PRD` (see below) before drawing
-> conclusions.
+A case puts an agent in a **scenario**: one part of the workflow, as a small
+made-up project. The agent is `claude -p` in a temporary git repository that
+holds the scenario's files, with the built `wiredown` first on PATH and the
+skill installed by `wiredown skill`. It gets the scenario's task as its only
+prompt, and a shell, the file tools and the Skill tool. Only the project's
+own settings and skills load: no user settings, plugins, hooks or MCP
+servers.
 
-## What it measures
+| Scenario              | The part of the workflow                             | Starts from                                    |
+| --------------------- | ---------------------------------------------------- | ---------------------------------------------- |
+| `screens-from-brief`  | write screens, check them, look at the render        | a brief                                        |
+| `flow-from-screens`   | build a flow with the flow commands, lint and render | clean screens and a brief of the steps         |
+| `fix-check-errors`    | read `check`'s findings and fix the file             | a screens file with seeded errors and warnings |
+| `fix-flow-lint`       | read `flow lint`'s findings and repair the drawing   | a flow made stale by a changed screens file    |
+| `revise-after-review` | change a screen and an existing flow after a review  | a clean flow and a reviewer's comment          |
 
-The model is given the skill's syntax reference:
-[`reference/syntax.md`](../../skills/wiredown/reference/syntax.md) followed
-by each file in `reference/components/`, without their generated-file notes.
+Scenarios are written for the eval, each for the part it tests, and none
+reuses the skill's own example. They are in
+[`src/scenarios.ts`](src/scenarios.ts); a scenario's files are in
+`fixtures/<id>/workspace`, and the steps in `start` (flow commands, a folder
+copied over) make the rest of its starting state, so drawings are built by
+the CLI under test and not kept in the repository.
 
-Three tasks per run, each with a fix loop:
+## What is scored
 
-1. **Screens from prose**: write `screens.md` with five named screens
-   (block ids given) from the PRD.
-2. **Variant**: given a base screen (`fixtures/variant-base.md`) and a
-   one-line change, write the variant block.
-3. **Reviewer comment**: given a screens file (`fixtures/review.md`) and the
-   comment "show the failed state on row 3; mark the Recipients column as
-   unclear", return the revised file.
+Every judge scores 0 to 1, and a case passes when each scores at least 0.8.
 
-The model must reply with only the file in one four-backtick fence; any
-other reply is a failed attempt. The output is checked with core's
-`checkScreens`; on errors the findings go back to the model, formatted as
-`wiredown check` prints them (`screens.md:12: ^id: error: …`, errors only),
-with its previous file, up to the cap of fix rounds.
+- **LintClean**: `wiredown lint` exits 0 on the project at the end.
+- **ScreensPresent**: `screens.md` holds every block id the scenario needs.
+- **FlowsSound**: each flow the scenario needs exists, embeds its screens,
+  renders to PNG, and still has the nodes (and anything hand-drawn) it
+  started with: a flow made again from nothing fails.
+- **Efficiency**: 1 when the agent's tool calls are within the scenario's
+  `budget`, and budget / calls beyond it. Its metadata has the count, the
+  failed calls and the wall time.
+- **Rubric**: a model reads the task, the commands the agent ran (with the
+  output of the failed ones), its reply, the diff of the text files, each
+  flow's structure, lint's findings, and the **rendered PNGs** (the flows
+  before and after, and every screen), then passes or fails each of the
+  scenario's criteria. The score is the share passed. The judge is
+  `claude -p` with only the Read tool, since vitest-evals' own judge
+  harnesses need an API key.
 
-Each case records:
+A case also fails when the session did not have the wiredown skill loaded.
 
-- `check` errors on the first attempt, and whether it was clean;
-- fix rounds to a clean check (`null` when the cap was reached);
-- non-blank lines of the final output, and the diff size against the input
-  (added + removed non-blank lines; task 3, and task 2 where it is the
-  appended block);
-- `structureOk`, a structural check only: task 1 has all five ids; task 2
-  has a block with the new id whose first line extends the base; task 3
-  changed the file and kept every screen id;
-- the final file, every prompt and reply, wall time, tokens and cost as
-  `claude -p --output-format json` reports them.
+The budgets were set above what `sonnet` took in a first run (see Results).
+They measure that model on these tasks; a budget is not a property of the
+task.
 
-The vitest-evals reporter shows two 0–1 scores per case: `FixEfficiency`
-(1 when clean on the first attempt, 1 / (1 + fix rounds) after fixes, 0 when
-not clean within the cap) and `StructureOk`. They are measures, not
-pass/fail (`judgeThreshold: null`); a case fails only when the pipeline
-itself breaks.
-
-**The eval does not judge whether the requested change was made
-correctly.** A clean check and `structureOk` say the file parses and has the
-right screens; a task-3 reply that only edits a heading passes both. Read
-the final files in the results to judge the content.
+Nothing checks the judge itself. Look at the saved PNGs before trusting a
+change in its scores.
 
 ## Running it
 
 ```sh
-pnpm build                      # the eval and its unit tests import core's dist
+pnpm build                      # the agent runs the built CLI
 pnpm eval                       # from the repository root
-WIREDOWN_EVAL_MODEL=haiku WIREDOWN_EVAL_RUNS=1 WIREDOWN_EVAL_CAP=2 pnpm eval
+pnpm eval -t fix-flow           # one scenario
 ```
 
-| Variable                    | Default                  | Meaning                                           |
-| --------------------------- | ------------------------ | ------------------------------------------------- |
-| `WIREDOWN_EVAL_MODEL`       | `sonnet`                 | `--model` for `claude -p` (an alias or full name) |
-| `WIREDOWN_EVAL_RUNS`        | `2`                      | runs per task                                     |
-| `WIREDOWN_EVAL_CAP`         | `3`                      | fix rounds after the first attempt                |
-| `WIREDOWN_EVAL_CONCURRENCY` | `2`                      | runs in flight at once                            |
-| `WIREDOWN_EVAL_TIMEOUT_MS`  | `300000`                 | per `claude -p` call                              |
-| `WIREDOWN_EVAL_PRD`         | `fixtures/`              | a PRD file, or a material directory (see below)   |
-| `WIREDOWN_EVAL_RESULTS`     | `packages/evals/results` | where result directories go                       |
+| Variable                    | Default                  | Meaning                                    |
+| --------------------------- | ------------------------ | ------------------------------------------ |
+| `WIREDOWN_EVAL_MODEL`       | `sonnet`                 | the agent's `--model` (alias or full name) |
+| `WIREDOWN_EVAL_JUDGE_MODEL` | `sonnet`                 | the judge's `--model`                      |
+| `WIREDOWN_EVAL_RUNS`        | `1`                      | runs per scenario                          |
+| `WIREDOWN_EVAL_CONCURRENCY` | `2`                      | cases in flight at once                    |
+| `WIREDOWN_EVAL_TIMEOUT_MS`  | `900000`                 | per `claude -p` session                    |
+| `WIREDOWN_EVAL_RESULTS`     | `packages/evals/results` | where run directories go                   |
 
-The model is called through the headless Claude Code CLI, so it runs on
-the logged-in subscription with no API key:
+Sessions go through the headless Claude Code CLI, so they run on the
+logged-in subscription with no API key:
 
 ```sh
-claude -p --model <model> --output-format json --tools "" --safe-mode \
-  --no-session-persistence --system-prompt "<short instruction>"
+claude -p --model <model> --output-format stream-json --verbose \
+  --tools Bash,Read,Write,Edit,Glob,Grep,Skill --allowedTools <the same> \
+  --strict-mcp-config --setting-sources project --no-session-persistence
 ```
 
-with the prompt on stdin, in a fresh empty temp directory. `--tools ""`
-leaves the model nothing but text; `--safe-mode` skips CLAUDE.md, skills,
-plugins, hooks and MCP servers; the empty directory keeps this repo's
-`AGENTS.md`, `CLAUDE.md` and skill out of the session, so the only syntax
-the model sees is the reference in the prompt. Variables that tie a process
-to a parent Claude Code session (`CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, the
-messaging socket and so on) are removed, so the eval also runs from inside
-a Claude Code session; the login (`CLAUDE_CONFIG_DIR`) is kept. Before the
-tasks, one trivial call checks that `claude -p` works and fails the whole
-run with claude's own message if it does not (not logged in, unknown
-model, not on PATH). A non-zero exit, a timeout or an empty reply during a
-task is a failed attempt that counts against the cap.
+with the task on stdin. Variables that tie a process to a parent Claude Code
+session are removed, so the evals also run from inside a Claude Code
+session; the login (`CLAUDE_CONFIG_DIR`) is kept. Before the cases, one
+trivial call checks that `claude -p` works and fails the run with claude's
+own message if it does not.
 
-### Cost
-
-Fix rounds resend the task with the previous file, so a run costs up to
-(1 + cap) calls, plus the one trivial call at the start. With the defaults
-(2 runs, cap 3) that is 6 runs of 1–4 calls each. Each call sends the
-reference (most of its input tokens), plus the PRD for task 1.
-One run per task on `haiku` with cap 2 took 17 s and about $0.01.
-
-### A real PRD
-
-`WIREDOWN_EVAL_PRD` takes a material directory laid out like `fixtures/`,
-or a PRD file inside one (which then replaces the PRD that
-`material.json` names):
-
-```text
-material.json     screens for task 1; the variant (base, id, change); the review comment
-prd.md
-variant-base.md   task 2's base screen
-review.md         task 3's screens file
-```
-
-The eval refuses to start when `variant-base.md` or `review.md` does not
-check clean.
+The agent's shell is not confined to its project folder. The tasks give it
+no reason to leave it, but run the evals where that is acceptable.
 
 ## Results
 
-Each run writes Vitest's JSON report to `results/<timestamp>/results.json`
-(ignored by git): every case's measures, scores, final file, prompts,
-replies and usage. Browse it with:
+Each run writes `results/<timestamp>/` (ignored by git):
 
-```sh
-pnpm --filter @wiredown/evals exec vitest-evals serve results/<timestamp>/results.json
-```
+- `results.json`: Vitest's JSON report with every case's scores and their
+  reasons, commands, checks, diff and usage. Browse it with
+  `pnpm --filter @wiredown/evals exec vitest-evals serve results/<timestamp>/results.json`.
+- `<scenario>-<run>/`: the case's final `screens.md` and flows, `changes.diff`,
+  the flow PNGs (`before/` holds the flows as the case started), and
+  `screens/<id>.png`.
+
+### A first run
+
+Three runs per scenario on `sonnet`, judged by `sonnet`, on 2026-12-28 (this
+package's first version): 12 of 15 cases passed. LintClean, ScreensPresent,
+FlowsSound and Efficiency were 1.00 in every case; the three failures were
+all the Rubric.
+
+| Scenario              | Passed | Tool calls | Agent cost a case | What the Rubric failed                                      |
+| --------------------- | ------ | ---------- | ----------------- | ----------------------------------------------------------- |
+| `screens-from-brief`  | 3 of 3 | 7          | $0.11             |                                                             |
+| `flow-from-screens`   | 1 of 3 | 6 to 7     | $0.08             | two arrows left without labels; a diagonal arrow back       |
+| `fix-check-errors`    | 2 of 3 | 4 to 6     | $0.06 to $0.08    | a field rewritten so that its label reads "Reason \| input" |
+| `fix-flow-lint`       | 3 of 3 | 8 to 9     | $0.08 to $0.09    | (0.80 once: an arrow ending on a frame's title)             |
+| `revise-after-review` | 3 of 3 | 15 to 18   | $0.18 to $0.19    | (0.80 once: the declined-card alert drawn as an info alert) |
+
+The 15 agent sessions cost $1.56 as `claude -p` reports it and took two and
+a half minutes at five cases at once. The judge's sessions are not in that
+figure: their cost is not recorded.
+
+Three runs per scenario is still few: read the table as what the eval can
+show, not as the workflow's pass rate.
 
 ## Limitations
 
-- The PRD is synthetic (see the top), and the task 2 and 3 inputs were
-  written for it.
-- N is small: two runs per task by default.
-- One model family (Claude through `claude -p`), one prompt wording, no
-  tools: the model can't run `check` or render itself, unlike an agent
-  using the skill.
-- `check` clean is not the same as a good screen, and `structureOk` is
-  structural only; nothing scores the content.
+- N is small: five scenarios, one run each by default. A pass or a fail of
+  one case is an anecdote; use `WIREDOWN_EVAL_RUNS` before concluding.
+- The scenarios are small and made up. They say how the parts of the
+  workflow go, not how a large real PRD goes.
+- One agent (Claude Code) and one model family.
+- The rubric judge is a model of the same family as the agent, and nothing
+  checks its verdicts.
+- Efficiency counts tool calls, so it rewards skipping the render-and-look
+  step the skill asks for; the rubric's readability criterion is what
+  catches a drawing nobody looked at.

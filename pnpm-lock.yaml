@@ -258,9 +258,9 @@ importers:
 
   packages/evals:
     dependencies:
-      '@wiredown/core':
+      '@wiredown/cli':
         specifier: workspace:*
-        version: link:../core
+        version: link:../cli
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

@@ -35,8 +35,8 @@ condition); build before tests that use built output.
 
 Evals (`packages/evals/evals/*.eval.ts`, `pnpm eval`) call a model through
 `claude -p` and cost money. Run them only by hand when asked; never add them
-to `pnpm test` or CI. Their unit tests (`packages/evals/tests`) are ordinary
-tests and do run in `pnpm test`.
+to `pnpm test` or CI. The eval code has no unit tests of its own: running the
+evals is what exercises it.
 
 Run `pnpm metrics` to regenerate Excalifont advance widths from the installed
 `@excalidraw/utils` font. After building, run

@@ -1,17 +1,17 @@
 import { join } from "node:path";
-import { DEFAULT_MATERIAL } from "./material";
 import { PACKAGE } from "./paths";
 
 export interface EvalConfig {
+  /** The model of the agent under test. */
   model: string;
+  judgeModel: string;
+  /** Runs per scenario. */
   runs: number;
-  /** Fix rounds after the first attempt. */
-  cap: number;
   concurrency: number;
+  /** Per `claude -p` session. */
   timeoutMs: number;
-  /** A material directory, or a PRD file inside one. */
-  material: string;
-  resultsDir: string;
+  /** This run's directory: results.json and each case's files and PNGs. */
+  runDir: string;
 }
 
 function count(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number): number {
@@ -24,15 +24,21 @@ function count(env: NodeJS.ProcessEnv, name: string, fallback: number, min: numb
   return n;
 }
 
-/** The eval's settings from WIREDOWN_EVAL_* variables. */
+/**
+ * The eval's settings from WIREDOWN_EVAL_* variables. The Vitest config
+ * passes WIREDOWN_EVAL_RUN_DIR on to the workers, so every case of a run
+ * writes into one directory.
+ */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): EvalConfig {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   return {
     model: env.WIREDOWN_EVAL_MODEL || "sonnet",
-    runs: count(env, "WIREDOWN_EVAL_RUNS", 2, 1),
-    cap: count(env, "WIREDOWN_EVAL_CAP", 3, 0),
+    judgeModel: env.WIREDOWN_EVAL_JUDGE_MODEL || "sonnet",
+    runs: count(env, "WIREDOWN_EVAL_RUNS", 1, 1),
     concurrency: count(env, "WIREDOWN_EVAL_CONCURRENCY", 2, 1),
-    timeoutMs: count(env, "WIREDOWN_EVAL_TIMEOUT_MS", 300_000, 1000),
-    material: env.WIREDOWN_EVAL_PRD || DEFAULT_MATERIAL,
-    resultsDir: env.WIREDOWN_EVAL_RESULTS || join(PACKAGE, "results"),
+    timeoutMs: count(env, "WIREDOWN_EVAL_TIMEOUT_MS", 900_000, 1000),
+    runDir:
+      env.WIREDOWN_EVAL_RUN_DIR ||
+      join(env.WIREDOWN_EVAL_RESULTS || join(PACKAGE, "results"), stamp),
   };
 }

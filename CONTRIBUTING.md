@@ -53,9 +53,9 @@ CI runs both.
 
 ## Evals
 
-[packages/evals](packages/evals/README.md) holds a manual eval of how well a
-model writes screens from the skill's reference. `pnpm eval` calls a model
-and costs money: run it by hand, never in CI.
+[packages/evals](packages/evals/README.md) holds manual evals of the whole
+workflow: an agent with the skill and the CLI, scored on scenarios. `pnpm
+eval` calls a model and costs money: run it by hand, never in CI.
 
 ## Generated files
 
