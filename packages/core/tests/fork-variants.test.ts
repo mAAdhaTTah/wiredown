@@ -305,6 +305,28 @@ describe("rows", () => {
     expect(r.errors[0].message).toContain('no row "Board"');
   });
 
+  it("keeps a table row's first cell selected alone, where a bare * would mark the row", () => {
+    const patched = (base: string, ...patches: string[]) => {
+      const screens: Record<string, string> = { v0: `grid #g\n| A | B |\n${base}` };
+      patches.forEach((p, i) => (screens[`v${i + 1}`] = `extends: v${i}\nrows: g\n  ${p}`));
+      const r = resolve(screens[`v${patches.length}`], { lookup: (id) => screens[id] });
+      return { errors: r.errors, rows: r.tree.children[0].body };
+    };
+    const kept = { errors: [], rows: ["| * _ | Ks"] };
+    expect(patched("| * _ | Ks |", "| = | Ks |")).toEqual(kept);
+    expect(patched("| * _ | Ks |", "| = | Ks |", "| = | Ks |")).toEqual(kept);
+    expect(patched("| _ | Ks |", "| * _ | Ks |")).toEqual(kept);
+    expect(patched("| _ | Ks |", "> | * _ | Ks |").rows).toEqual(["> | * _ | Ks"]);
+    expect(patched("| x | 1 |", "| * Erik | Admin |").rows).toEqual([
+      "| x | 1 |",
+      "| * Erik | Admin",
+    ]);
+    expect(patched("| * Erik | Admin |", "| * Erik | Lead |", "| * Erik | Boss |")).toEqual({
+      errors: [],
+      rows: ["| * Erik | Boss"],
+    });
+  });
+
   describe("with an empty first cell written _", () => {
     const base = "grid #g\nNode | Card | Kept\nCheck | Ah | Call\n_ | Ks | Bet 50%";
     const patch = (...lines: string[]) => {

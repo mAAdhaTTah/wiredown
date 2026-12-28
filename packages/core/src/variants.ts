@@ -129,6 +129,9 @@ function patchRows(
     }
     return hits.length === 1 ? hits[0] : hits.length ? null : -1;
   };
+  /** A row's text. A first cell that starts with "*" keeps its border, or the star would mark the row. */
+  const text = (marks: string, cells: string[]) =>
+    marks + (pipe && cells[0].startsWith("*") ? `${marks && " "}| ` : "") + cells.join(sep);
   /** The line that changed each row; a second change is an error, as only one would count. */
   const changed = new Map<string, number>();
   const twice = (key: string, line: number) => {
@@ -194,7 +197,7 @@ function patchRows(
         });
         return;
       }
-      rows.push(marks + cells.join(sep));
+      rows.push(text(marks, cells));
       changed.set(key, line);
       return;
     }
@@ -202,7 +205,7 @@ function patchRows(
     const merged = base.map((cell, ci) =>
       ci >= cells.length || cells[ci] === "=" ? cell : cells[ci],
     );
-    rows[at] = marks + merged.concat(cells.slice(base.length)).join(sep);
+    rows[at] = text(marks, merged.concat(cells.slice(base.length)));
     changed.set(key, line);
   });
   grid.text = rows[0] ?? "";
