@@ -184,6 +184,9 @@ At the top level and in a row or columns a grid is content-sized unless it
 has `(fill)`.
 
 Highlight interactions in the FLOW with `flow highlight` and `flow mark`.
+A mark's badge takes the first corner of its component that covers no other
+text or mark; when `flow mark` or `flow lint` says no corner is clear, use
+`flow highlight` there instead.
 In a grid with an id, `'#grid|row key'` names a row and
 `'#grid|row key|column header'` a cell (`'#members|Erik Lund|Role'`); the
 row key is the row's first cell that is not a checkbox, as written

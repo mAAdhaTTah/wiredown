@@ -98,8 +98,10 @@ examples:
   ],
   [
     "mark <flow.excalidraw.md> <frame> <#id> <label> [--json]",
-    `Places a numbered badge just outside a component's top-left corner. It
-takes the grid rows and cells that flow highlight takes.
+    `Places a numbered badge just outside a corner of a component: the first
+of top-left, top-right, bottom-left and bottom-right where the badge covers
+no other text of the screen and no other mark. It fails when every corner
+covers one. It takes the grid rows and cells that flow highlight takes.
 
 options:
   --json             print one JSON document instead

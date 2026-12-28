@@ -53,8 +53,10 @@ test("overlays resolve variant ids and use a hand-moved image", async () => {
   const text = after.elements.find((e) => e.id === value.textId)!;
   expect(text).toMatchObject({ type: "text", containerId: badge.id, text: "4" });
   expect(value.x).toBe(badge.x);
-  expect(Number(badge.x) + Number(badge.width) / 2).toBe(b.x - Number(badge.width) / 3);
-  expect(Number(badge.y) + Number(badge.height) / 2).toBe(b.y - Number(badge.height) / 3);
+  // the corners before the bottom-right cover the screen's text or mark 3
+  const out = Number(badge.width) / 3;
+  expect(Number(badge.x) + Number(badge.width) / 2).toBeCloseTo(b.x + Number(hi.width) - 8 + out);
+  expect(Number(badge.y) + Number(badge.height) / 2).toBeCloseTo(b.y + Number(hi.height) - 8 + out);
   expect(after.elements.slice(0, flow.elements.length)).toEqual(flow.elements);
   const hiHuman = await run(["flow", "highlight", file, "F1", "seats"]);
   expect(hiHuman.stdout).toBe("F1  highlight  #seats\n");
@@ -211,5 +213,37 @@ test("an embed that points outside the flow's root is refused", async () => {
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toBe(
     `${file}: error: F1 embeds [[../../screens#^team]], but ../../screens points outside ${join(dir, "spec")}\n`,
+  );
+});
+
+test("mark keeps off the screen's text; lint reports a mark the screen crowds later", async () => {
+  const row = ["  row:", "    text: Before", "    button: Go #go", "    text: or cancel"];
+  const block = (lines: string[]) => "```wiredown\n" + lines.join("\n") + "\n```\n^t\n";
+  const crowded = [
+    "window: Checkout",
+    "  text: Review the order below before you pay",
+    ...row,
+    "  text: You can change this later in settings",
+  ];
+  const dir = await fixture({ "screens.md": block(["window: Checkout", ...row]) });
+  const file = join(dir, "f.excalidraw.md");
+  const screens = join(dir, "screens.md");
+  expect((await run(["flow", "new", file, "t", "--screens", screens])).exitCode).toBe(0);
+  const mark = await run(["flow", "mark", file, "F1", "go", "1", "--json"]);
+  // top-left covers "Before", top-right covers "or cancel" and the title is far above
+  const { id, y } = JSON.parse(mark.stdout).mark;
+  expect(y).toBeLessThan(40);
+  expect((await run(["flow", "lint", file])).exitCode).toBe(0);
+
+  await writeFile(screens, block(crowded));
+  const none = "no corner of #go is clear of text and other marks";
+  const again = await run(["flow", "mark", file, "F1", "go", "2"]);
+  expect(again.exitCode).toBe(1);
+  expect(again.stderr).toContain(`F1: ${none}; use "wiredown flow highlight" instead`);
+  expect((await run(["flow", "refresh", file])).exitCode).toBe(0);
+  const lint = await run(["flow", "lint", file]);
+  expect(lint.exitCode).toBe(1);
+  expect(lint.stdout + lint.stderr).toContain(
+    `mark 1 #go: ${none}; remove it with "wiredown flow remove <flow> ${id}"`,
   );
 });

@@ -284,8 +284,8 @@ async function screenLookup(file: string, flow: Flow) {
         errors.set(found.loaded.path, [...(errors.get(found.loaded.path) ?? []), ...found.errors]);
       return { ok: false, message: found.message };
     }
-    const { width, height, boxes } = screenElements(layoutScreen(found.screen.tree));
-    return { ok: true, screen: { width, height, boxes } };
+    const { width, height, boxes, texts } = screenElements(layoutScreen(found.screen.tree));
+    return { ok: true, screen: { width, height, boxes, texts } };
   };
   const lookup: ScreenLookup = (embed) => {
     const key = `${embed.path}#^${embed.blockId}`;

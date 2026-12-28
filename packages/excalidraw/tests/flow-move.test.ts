@@ -18,7 +18,7 @@ import type { ExcalidrawElementJson, Flow, ScreenState } from "../src/index";
 import { bindingFailures, pluginFailures } from "./plugin-checks";
 
 const box = { x: 20, y: 30, w: 40, h: 50 };
-const home: ScreenState = { width: 100, height: 200, boxes: { invite: box } };
+const home: ScreenState = { width: 100, height: 200, boxes: { invite: box }, texts: [] };
 const screens = () => ({ ok: true as const, screen: home });
 
 /**

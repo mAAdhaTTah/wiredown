@@ -30,6 +30,8 @@ export interface ScreenElements {
   height: number;
   /** Layout's box for each #id, in the export's coordinates (0,0 is its top-left). */
   boxes: Record<string, Box>;
+  /** The box of each text, in the same coordinates; flow marks keep off them. */
+  texts: Box[];
 }
 
 // The seed decides Rough.js's wobble. It comes from the op's position in
@@ -45,10 +47,13 @@ function seedOf(i: number): number {
 /** A laid-out screen as Excalidraw elements, with its #id boxes moved to match. */
 export function screenElements(layout: LayoutResult, options: ElementOptions = {}): ScreenElements {
   const { elements, width, height, x, y } = opsToElements(layout.ops, options);
-  if (!elements.length) return { elements, width, height, boxes: {} };
+  if (!elements.length) return { elements, width, height, boxes: {}, texts: [] };
   const boxes: Record<string, Box> = {};
   for (const [id, b] of Object.entries(layout.boxes)) boxes[id] = { ...b, x: b.x - x, y: b.y - y };
-  return { elements, width, height, boxes };
+  const texts = layout.ops
+    .filter((op) => op.kind === "text")
+    .map((t) => ({ x: t.x - x, y: t.y - y, w: t.w, h: t.h }));
+  return { elements, width, height, boxes, texts };
 }
 
 function opsToElements(

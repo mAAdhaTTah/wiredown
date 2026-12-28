@@ -986,7 +986,8 @@ export function nodeAttachments(flow: Flow, n: FlowNode) {
 export interface OverlayOptions {
   target: string;
   box: { x: number; y: number; w: number; h: number };
-  screen: { width: number; height: number };
+  /** `texts` are the screen's text boxes (`screenElements`), which a mark's badge keeps off. */
+  screen: { width: number; height: number; texts: OverlayOptions["box"][] };
 }
 
 /** Map export coordinates through the embed padding and the current image size. */
@@ -1056,13 +1057,67 @@ function overlayAnchor(flow: Flow, frame: string, options: OverlayOptions, label
   };
 }
 
+/** A mark's badge as a circle: its centre and diameter, in drawing coordinates. */
+export interface Badge {
+  x: number;
+  y: number;
+  diameter: number;
+}
+export const badgeOf = (e: ExcalidrawElementJson): Badge => ({
+  x: Number(e.x) + Number(e.width) / 2,
+  y: Number(e.y) + Number(e.height) / 2,
+  diameter: Number(e.width),
+});
+/** Why a mark has no place, as `flow mark` and `flow lint` word it. */
+export const noCorner = (target: string) =>
+  `no corner of #${target} is clear of text and other marks`;
 /**
- * Where a mark's badge centre goes for a component whose top-left corner is
- * (x, y): up and left of the corner by a third of the badge's diameter, so
- * the badge sits just outside the corner instead of covering what it marks.
+ * The texts a mark on `box` keeps off, in drawing coordinates: the screen's
+ * texts, without those inside the box, which are the component's own.
  */
-export function markCentre(x: number, y: number, diameter: number) {
-  return { x: x - diameter / 3, y: y - diameter / 3 };
+export function markTexts(
+  frameImage: ExcalidrawElementJson,
+  screen: OverlayOptions["screen"],
+  box: OverlayOptions["box"],
+) {
+  const within = (t: OverlayOptions["box"]) =>
+    t.x >= box.x - 0.5 &&
+    t.y >= box.y - 0.5 &&
+    t.x + t.w <= box.x + box.w + 0.5 &&
+    t.y + t.h <= box.y + box.h + 0.5;
+  return screen.texts.filter((t) => !within(t)).map((t) => overlayBox(frameImage, screen, t));
+}
+/**
+ * Where a mark's badge centre goes for a component whose box is `b`: out from
+ * a corner by a third of the badge's diameter, so the badge sits just outside
+ * the corner instead of covering what it marks. The corners are tried in the
+ * order top-left, top-right, bottom-left, bottom-right, and the first where
+ * the badge covers none of `texts` and none of `badges` wins; undefined when
+ * every corner covers one.
+ */
+export function markCentre(
+  b: ReturnType<typeof overlayBox>,
+  diameter: number,
+  texts: ReturnType<typeof overlayBox>[] = [],
+  badges: Badge[] = [],
+) {
+  const out = diameter / 3;
+  const [left, right] = [b.x - out, b.x + b.width + out];
+  const [top, bottom] = [b.y - out, b.y + b.height + out];
+  const near = (v: number, from: number, length: number) =>
+    Math.min(Math.max(v, from), from + length);
+  return [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: left, y: bottom },
+    { x: right, y: bottom },
+  ].find(
+    (c) =>
+      !texts.some(
+        (t) =>
+          Math.hypot(c.x - near(c.x, t.x, t.width), c.y - near(c.y, t.y, t.height)) < diameter / 2,
+      ) && !badges.some((o) => Math.hypot(c.x - o.x, c.y - o.y) < (diameter + o.diameter) / 2),
+  );
 }
 /** A highlight's outline: the component's box with a 4px drawing-coordinate outset. */
 export function highlightBounds(b: ReturnType<typeof overlayBox>) {
@@ -1087,7 +1142,10 @@ export function addHighlight(flow: Flow, frame: string, options: OverlayOptions)
   return e.id;
 }
 
-/** Append a circle and bound text just outside the component's top-left corner (markCentre). */
+/**
+ * Append a circle and bound text just outside a corner of the component
+ * (markCentre); throws when no corner is clear of text and other marks.
+ */
 export function addMark(
   flow: Flow,
   frame: string,
@@ -1095,6 +1153,7 @@ export function addMark(
 ): string {
   if (!options.label.trim()) throw new FlowError("mark needs a non-empty label");
   const { box: b, data, groupIds } = overlayAnchor(flow, frame, options, options.label);
+  const image = frameImage(flow, frame);
   const keys = nextIndices(flow, 2);
   const measured = measurer.measure(options.label, { fontSize: FONT_SIZE, fontFamily: 5 });
   // Excalidraw's own size for an ellipse around bound text (5px padding),
@@ -1103,7 +1162,17 @@ export function addMark(
     32,
     Math.round((Math.ceil(Math.max(measured.w, measured.h)) + 10) * Math.SQRT2),
   );
-  const c = markCentre(b.x, b.y, diameter);
+  const badges = flow.elements
+    .filter((e) => {
+      const d = identity(e);
+      return !e.isDeleted && d?.role === "mark" && d.anchor === image.id;
+    })
+    .map(badgeOf);
+  const c = markCentre(b, diameter, markTexts(image, options.screen, options.box), badges);
+  if (!c)
+    throw new FlowError(
+      `${frame}: ${noCorner(options.target)}; use "wiredown flow highlight" instead`,
+    );
   const at = centredOn(c.x, c.y, diameter, diameter);
   const badge: ExcalidrawElementJson = {
     ...element("ellipse", at.x, at.y, diameter, diameter, keys[0], data, groupIds),

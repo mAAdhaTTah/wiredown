@@ -138,7 +138,13 @@ describe("screenElements", () => {
   });
 
   it("returns nothing for an empty screen", () => {
-    expect(screenElements(opsOnly([]))).toEqual({ elements: [], width: 0, height: 0, boxes: {} });
+    expect(screenElements(opsOnly([]))).toEqual({
+      elements: [],
+      width: 0,
+      height: 0,
+      boxes: {},
+      texts: [],
+    });
   });
 
   it("moves #id boxes into the export's coordinates, onto their drawn element", () => {
