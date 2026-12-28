@@ -196,11 +196,11 @@ the mark is the row's, so the first cell alone takes it only in a table row
 Numeric data cells align right. Rows shorter than the header are accepted.
 In a variant's rows: patch, the row key is the first cell that is not a
 checkbox, _ or =, and must match exactly one row (no match adds the row).
-Cells change by position, so a patch writes the _ or = of each cell before
-the one it changes.
+Cells change by position, so a patch row starts with the same _ cells as
+the row it changes (_ | Ks | Bet 75%).
 Change each row at most once per patch. = keeps a cell and remove <row-key>
 removes a row. A patch may leave out the checkbox cell, and then starts at
-the key column; a new row gets an unchecked box when the last row has one.
+the cell after it; a new row gets an unchecked box when the last row has one.
 A patch may not have more cells than the grid has columns.
 
 A field wraps one non-container component: field: Label | component: content.

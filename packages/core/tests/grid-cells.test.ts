@@ -116,12 +116,14 @@ describe("a grid cell that is _", () => {
     expect(texts("grid\nA | B\n_x | a_b")).toEqual(["A", "B", "_x", "a_b"]);
   });
 
-  it("is not the row's key", () => {
-    expect(Object.keys(draw("grid #g\nNode | Card\n_ | Ks").boxes)).toEqual([
-      "g|Ks",
-      "g|Ks|Node",
-      "g|Ks|Card",
-      "g",
-    ]);
+  it("is not the row's key, selected or not", () => {
+    for (const row of ["_ | Ks", "| * _ | Ks |"]) {
+      expect(Object.keys(draw(`grid #g\nNode | Card\n${row}`).boxes)).toEqual([
+        "g|Ks",
+        "g|Ks|Node",
+        "g|Ks|Card",
+        "g",
+      ]);
+    }
   });
 });

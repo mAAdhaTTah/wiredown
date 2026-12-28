@@ -1,4 +1,4 @@
-import { BLANK } from "./components/grid";
+import { blank } from "./components/grid";
 import { parseCheck } from "./components/shared";
 import { nearest, parseAt, parseOptions } from "./parse";
 import type { ParseError, ParseResult, SpecNode } from "./types";
@@ -98,7 +98,7 @@ const split = (row: string, pipe: boolean) =>
 /** A row's key: its first cell that is not a checkbox or drawn empty. */
 function rowKey(row: string, pipe: boolean): string {
   const cells = split(row.replace(MARKS, ""), pipe);
-  return cells.find((c) => c && c !== BLANK && !parseCheck(c)) ?? "";
+  return cells.find((c) => c && !blank(c) && !parseCheck(c)) ?? "";
 }
 
 /**
@@ -166,7 +166,7 @@ function patchRows(
     }
     const marks = (MARKS.exec(patch) ?? [""])[0].replace(/\s/g, "");
     let cells = split(patch.replace(MARKS, ""), pipe);
-    const key = cells.find((c) => c && c !== "=" && c !== BLANK && !parseCheck(c)) ?? "";
+    const key = cells.find((c) => c && c !== "=" && !blank(c) && !parseCheck(c)) ?? "";
     const at = find(key, line);
     if (at === null || twice(key, line)) return;
     // a patch that leaves out the checkbox starts at the key column: of the

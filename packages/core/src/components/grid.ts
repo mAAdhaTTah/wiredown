@@ -49,8 +49,8 @@ function wrapCell(ctx: DrawContext, cell: Cell, inner: number): Label[] {
   return wrapLabel(ctx, cell.label, Math.max(room, 1));
 }
 
-/** A cell that is only this is drawn empty; "\\_" is the underscore itself. */
-export const BLANK = "_";
+/** Whether a cell is drawn empty: it is only "_", which a "*" may select. */
+export const blank = (cell: string) => cell.replace(/^\*\s*/, "") === "_";
 
 /**
  * A grid's lines split into cells, without markdown |---| lines. Cells
@@ -89,7 +89,7 @@ export function gridRows(lines: string[]) {
 export function gridKeys(node: SpecNode): { rows: string[]; columns: string[] } {
   const [header, ...rows] = gridRows(contentLines(node));
   return {
-    rows: rows.map((r) => r.cells.find((c) => c && c !== BLANK && !parseCheck(c)) ?? ""),
+    rows: rows.map((r) => r.cells.find((c) => c && !blank(c) && !parseCheck(c)) ?? ""),
     columns: header?.cells ?? [],
   };
 }
@@ -104,7 +104,8 @@ export const grid: Component = (ctx, node, x, y, slot) => {
       // "*" before a cell's content selects the cell; "\*" keeps the star as text
       const selected = /^\*\s*\S/.test(raw);
       const marked = selected ? raw.slice(1).trim() : raw.replace(/^\\\*/, "*");
-      const t = marked === BLANK ? "" : marked === "\\" + BLANK ? BLANK : marked;
+      // "_" is an empty cell; "\_" keeps the underscore as text
+      const t = blank(raw) ? "" : marked === "\\_" ? "_" : marked;
       const cb = parseCheck(t);
       if (cb) return { check: true, ...cb, selected, m: ctx.measure(cb.label), lines: [] };
       const lab = measureLabel(ctx, t);

@@ -304,6 +304,7 @@ describe("rows", () => {
     const r = run("extends: base\nrows: boards\n  remove Board");
     expect(r.errors[0].message).toContain('no row "Board"');
   });
+
   describe("with an empty first cell written _", () => {
     const base = "grid #g\nNode | Card | Kept\nCheck | Ah | Call\n_ | Ks | Bet 50%";
     const patch = (...lines: string[]) => {
@@ -329,6 +330,15 @@ describe("rows", () => {
         errors: [],
         rows: ["Check | Ah | Call", "_ | Qd | Fold"],
       });
+    });
+
+    it("selects the empty cell without changing the row's key", () => {
+      const selected = "extends: base\nrows: g\n  = | * _ | Ks";
+      const r = resolve("extends: selected\nrows: g\n  remove Ks", {
+        lookup: (id) => (id === "base" ? "grid #g\n[ ] | A | B\n[ ] | _ | Ks" : selected),
+      });
+      expect(r.errors).toEqual([]);
+      expect(r.tree.children[0].body).toEqual([]);
     });
 
     it("changes cells by position, so a patch spells the _ or = it keeps", () => {
