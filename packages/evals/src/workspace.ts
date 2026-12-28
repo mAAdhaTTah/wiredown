@@ -20,8 +20,6 @@ export interface Workspace {
   wiredown(args: string[]): Promise<Ran>;
   /** Run `git` in the workspace; a failure throws. */
   git(args: string[]): Promise<string>;
-  /** Apply steps; a `wiredown` command that fails throws. */
-  apply(steps: Step[]): Promise<void>;
   cleanup(): Promise<void>;
 }
 
@@ -58,7 +56,6 @@ export async function createWorkspace(scenario: Scenario): Promise<Workspace> {
   const apply = async (steps: Step[]) => {
     for (const step of steps) {
       if ("overlay" in step) await cp(join(fixture, step.overlay), dir, { recursive: true });
-      else if ("delete" in step) await rm(join(dir, step.delete));
       else {
         const ran = await wiredown(step.run);
         if (ran.exitCode !== 0) {
@@ -87,7 +84,6 @@ export async function createWorkspace(scenario: Scenario): Promise<Workspace> {
     env,
     wiredown,
     git,
-    apply,
     cleanup: () => rm(root, { recursive: true, force: true }),
   };
 }

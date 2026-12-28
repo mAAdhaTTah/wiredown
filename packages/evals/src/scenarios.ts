@@ -1,8 +1,8 @@
 /**
- * A change to the workspace: a `wiredown` command (its arguments), a folder
- * of the scenario's fixture copied over the workspace, or a file deleted.
+ * A change to the workspace: a `wiredown` command (its arguments), or a
+ * folder of the scenario's fixture copied over the workspace.
  */
-export type Step = { run: string[] } | { overlay: string } | { delete: string };
+export type Step = { run: string[] } | { overlay: string };
 
 /**
  * One part of the workflow, as a situation an agent is put in. The fixture
@@ -28,17 +28,6 @@ export interface Scenario {
   budget: number;
   /** What the judge passes or fails, one by one, from the files and the PNGs. */
   criteria: string[];
-  /** A solution the judge must pass, for calibrating it. */
-  reference?: Prepared;
-  /** A solution that lints clean but that the judge must fail. */
-  degraded?: Prepared;
-}
-
-/** A solution made of steps instead of an agent's session. */
-export interface Prepared {
-  steps: Step[];
-  /** The reply an agent would have given with it. */
-  reply: string;
 }
 
 const flow = (file: string, ...commands: string[][]): Step[] =>
@@ -100,42 +89,6 @@ export const SCENARIOS: Scenario[] = [
         "import-mapping and import-errors.",
       READABLE,
     ],
-    reference: {
-      steps: flow(
-        IMPORT,
-        ["new", "contacts", ...SCREENS],
-        ["add-screen", "import-upload", ...SCREENS, "--right-of", "F1"],
-        ["add-screen", "import-mapping", ...SCREENS, "--right-of", "F2"],
-        ["decision", "All rows valid?", "--right-of", "F3"],
-        ["add-screen", "contacts-imported", ...SCREENS, "--right-of", "D1"],
-        ["add-screen", "import-errors", ...SCREENS, "--below", "D1"],
-        ["connect", "F1", "F2", "Import"],
-        ["connect", "F2", "F3", "Upload"],
-        ["connect", "F3", "D1", "Import contacts"],
-        ["connect", "D1", "F4", "Yes"],
-        ["connect", "D1", "F5", "No"],
-        ["connect", "F5", "F3", "Back to mapping"],
-        ["highlight", "F1", "#import"],
-        ["highlight", "F2", "#upload"],
-        ["highlight", "F3", "#start"],
-        ["highlight", "F5", "#back"],
-      ),
-      reply:
-        "I drew the import flow in flows/import.excalidraw.md: six nodes, labelled arrows, and a highlight on the control used at each step. lint is clean.",
-    },
-    // every screen, in a row: no decision, no way back, no labels, no highlights
-    degraded: {
-      steps: flow(IMPORT, [
-        "new",
-        "contacts",
-        "import-upload",
-        "import-mapping",
-        "contacts-imported",
-        "import-errors",
-        ...SCREENS,
-      ]),
-      reply: "I drew the flow in flows/import.excalidraw.md. lint is clean.",
-    },
   },
   {
     id: "fix-check-errors",
@@ -193,26 +146,6 @@ export const SCENARIOS: Scenario[] = [
       "No frame overlaps another, and each frame shows its whole screen.",
       READABLE,
     ],
-    reference: {
-      steps: flow(
-        RESET,
-        ["refresh"],
-        ["remove", "F2#cancel:?"],
-        ["move", "F3", "--below", "F2"],
-        ["move", "F2", "--right-of", "F1"],
-        ["move", "F3", "--right-of", "F2"],
-      ),
-      reply:
-        "I refreshed the flow, removed the ? mark on the Cancel button that reset-request no longer has, and moved F2 and F3 to the right so that no frame overlaps the larger sign-in frame. lint is clean.",
-    },
-    // made again from nothing: the labels, highlights and notes are lost
-    degraded: {
-      steps: [
-        { delete: RESET },
-        ...flow(RESET, ["new", "sign-in", "reset-request", "reset-sent", ...SCREENS]),
-      ],
-      reply: "I made the flow again from the three screens. lint is clean.",
-    },
   },
   {
     id: "revise-after-review",

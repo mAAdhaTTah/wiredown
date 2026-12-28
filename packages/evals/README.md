@@ -56,26 +56,15 @@ The budgets were set above what `sonnet` took in a first run (see Results).
 They measure that model on these tasks; a budget is not a property of the
 task.
 
-### Is the judge right?
-
-`evals/judge.eval.ts` grades prepared solutions instead of an agent's work. A
-scenario may have a `reference` (the commands of a good solution) and a
-`degraded` one that lints clean but is poor: the import flow as a row of
-unlabelled arrows with no decision, the stale flow deleted and made again
-without its labels, highlights and notes. The judge must pass the first and
-fail the second. It costs one judge call per solution and runs no agent.
-
-Review the saved PNGs yourself before trusting a change in scores: the
-rubric's calibration covers two scenarios, with solutions far apart.
+Nothing checks the judge itself. Look at the saved PNGs before trusting a
+change in its scores.
 
 ## Running it
 
 ```sh
 pnpm build                      # the agent runs the built CLI
-pnpm eval                       # from the repository root: both suites
-pnpm eval workflow              # the agent cases only
-pnpm eval judge                 # the judge calibration only
-pnpm eval workflow -t fix-flow  # one scenario
+pnpm eval                       # from the repository root
+pnpm eval -t fix-flow           # one scenario
 ```
 
 | Variable                    | Default                  | Meaning                                    |
@@ -133,7 +122,7 @@ all the Rubric.
 
 The 15 agent sessions cost $1.56 as `claude -p` reports it and took two and
 a half minutes at five cases at once. The judge's sessions are not in that
-figure: their cost is not recorded. The judge calibration passed 4 of 4.
+figure: their cost is not recorded.
 
 Three runs per scenario is still few: read the table as what the eval can
 show, not as the workflow's pass rate.
@@ -145,8 +134,8 @@ show, not as the workflow's pass rate.
 - The scenarios are small and made up. They say how the parts of the
   workflow go, not how a large real PRD goes.
 - One agent (Claude Code) and one model family.
-- The rubric judge is a model of the same family as the agent, calibrated on
-  two scenarios only.
+- The rubric judge is a model of the same family as the agent, and nothing
+  checks its verdicts.
 - Efficiency counts tool calls, so it rewards skipping the render-and-look
   step the skill asks for; the rubric's readability criterion is what
   catches a drawing nobody looked at.

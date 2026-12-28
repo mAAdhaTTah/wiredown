@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { inspect, readStart } from "./checks";
 import type { Checks } from "./checks";
 import type { ToolCall, Usage } from "./claude";
-import type { Scenario, Step } from "./scenarios";
+import type { Scenario } from "./scenarios";
 import { createWorkspace } from "./workspace";
 import type { Workspace } from "./workspace";
 
-/** What was done in the workspace, by an agent or by prepared steps. */
+/** What the agent did in the workspace. */
 export interface Solution {
   /** The final reply. */
   reply: string;
@@ -20,13 +20,10 @@ export interface Solution {
 /** Does a scenario's task in its workspace. */
 export type Solve = (workspace: Workspace, scenario: Scenario) => Promise<Solution>;
 
-/** A case of either eval suite. */
 export interface CaseInput {
   scenario: string;
   /** Names the case's directory in the run's results. */
   label: string;
-  /** Judge calibration only: whether the rubric should pass this solution. */
-  passes?: boolean;
 }
 
 /** A tool call, cut down to what a reader needs. */
@@ -74,30 +71,6 @@ function command({ tool, input, output, isError }: ToolCall): Command {
     failed: isError,
   };
 }
-
-/** A solver that applies prepared steps, as the commands an agent would run. */
-export const prepared =
-  (steps: Step[], reply: string): Solve =>
-  async (workspace) => {
-    await workspace.apply(steps);
-    return {
-      reply,
-      skills: ["wiredown"],
-      calls: steps.map((step) => ({
-        tool: "Bash",
-        input: {
-          command:
-            "run" in step
-              ? `wiredown ${step.run.join(" ")}`
-              : "delete" in step
-                ? `rm ${step.delete}`
-                : `cp -r ${step.overlay}/. .`,
-        },
-        output: "",
-        isError: false,
-      })),
-    };
-  };
 
 /**
  * Run one case: make the scenario's workspace, let `solve` work in it, then

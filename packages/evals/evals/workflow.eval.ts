@@ -32,7 +32,7 @@ const judges = [LintClean, ScreensPresent, FlowsSound, Efficiency, Rubric];
 describeEval(
   "workflow",
   {
-    harness: caseHarness(`claude -p --model ${config.model}`, config, () => agent(config)),
+    harness: caseHarness(`claude -p --model ${config.model}`, config, agent(config)),
     judgeHarness: judgeHarness(config),
   },
   (it) => {

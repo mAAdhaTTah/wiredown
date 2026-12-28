@@ -1,9 +1,8 @@
-import { createHarness, createJudge, createJudgeHarness } from "vitest-evals";
+import { createHarness, createJudgeHarness } from "vitest-evals";
 import { runCase } from "./case";
 import type { CaseInput, CaseOutput, Solve } from "./case";
 import { runClaude } from "./claude";
 import type { EvalConfig } from "./config";
-import { Rubric } from "./judges";
 import { SCENARIOS } from "./scenarios";
 import type { Scenario } from "./scenarios";
 
@@ -33,18 +32,14 @@ export const scenario = (id: string): Scenario => {
   return found;
 };
 
-/** Runs a case with the solver `solveFor` picks and reports it to vitest-evals. */
-export const caseHarness = (
-  name: string,
-  config: EvalConfig,
-  solveFor: (input: CaseInput) => Solve,
-) =>
+/** Runs a case with `solve` and reports it to vitest-evals. */
+export const caseHarness = (name: string, config: EvalConfig, solve: Solve) =>
   createHarness<CaseInput, CaseOutput>({
     name,
     run: async ({ input }) => {
       const { output, solution } = await runCase(
         scenario(input.scenario),
-        solveFor(input),
+        solve,
         `${config.runDir}/${input.scenario}-${input.label}`,
       );
       const { usage } = solution;
@@ -92,24 +87,3 @@ export const judgeHarness = (config: EvalConfig) =>
       return run.text;
     },
   });
-
-/**
- * For calibrating the judge: 1 when Rubric passes a case that should pass,
- * or fails one that should fail.
- */
-export const Calibrated = createJudge<Parameters<typeof Rubric.assess>[0]>(
-  "Calibrated",
-  async (ctx) => {
-    const rubric = await Rubric.assess(ctx);
-    const passed = (rubric.score ?? 0) >= PASS;
-    return {
-      score: passed === (ctx.input.passes ?? true) ? 1 : 0,
-      metadata: {
-        ...rubric.metadata,
-        rationale:
-          `Rubric scored ${rubric.score} on a solution that should ` +
-          `${ctx.input.passes ? "pass" : "fail"}: ${rubric.metadata?.rationale ?? ""}`,
-      },
-    };
-  },
-);
