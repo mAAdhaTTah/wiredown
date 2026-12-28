@@ -34,8 +34,11 @@ The root export renders nothing; SVG export is in the Node entry,
   - `boxes`: layout's `Box` for each `#id`, moved into the image's
     coordinates (0,0 is its top-left), so flow overlays can be placed by
     scaling them.
+  - `texts`: the box of each text, in the same coordinates; flow marks keep
+    off them.
 
-  A screen that draws nothing gives no elements, size 0 and no boxes.
+  A screen that draws nothing gives no elements, size 0, no boxes and no
+  texts.
   `ElementOptions` are all optional: `idPrefix` (default `wf`; element ids
   are `<prefix>-<n>`, so several screens can share a scene), `padding`
   around the drawing (default 8) and Excalidraw `roughness` (0 architect,
@@ -128,8 +131,13 @@ The root export renders nothing; SVG export is in the Node entry,
   `box` from `screenElements` and the `screen`'s `{ width, height }`. Highlights
   have a 4px outset; badges are at least 32px wide, else the size Excalidraw
   gives an ellipse around their label, so it does not resize them.
-  A badge's centre is up and left of the component's top-left corner by a third
-  of its diameter, so it sits just outside the corner. Neither is bound to the
+  A badge's centre is out from a corner of the component by a third of its
+  diameter, so it sits just outside the corner (`markCentre`). It takes the
+  first corner, in the order top-left, top-right, bottom-left, bottom-right,
+  where it covers none of the `screen`'s `texts` (from `screenElements`; those
+  inside the component's box are its own and do not count) and no earlier mark
+  of the frame; `addMark` throws a `FlowError` when every corner covers one.
+  Without `texts` only other marks count. Neither is bound to the
   image; both join the frame's group. `frameImage(flow, frame)` is a frame's
   image element. Overlays record
   `{ v: 1, id, role: "highlight" | "mark", frame, screen, target, label?, anchor }`
@@ -193,7 +201,7 @@ The root export renders nothing; SVG export is in the Node entry,
   `ScreenRef`, `{ path, blockId }` (the path as written in the link, so two
   screens files with one block id are never confused), it returns
   `{ ok: true, screen }`, where `screen` is a `ScreenState`,
-  `{ width, height, boxes }` from `screenElements`, or
+  `{ width, height, boxes, texts? }` from `screenElements`, or
   `{ ok: false, message }` saying why there is none. The message stands
   alone (`ui.md has no ^team`); findings add
   `embeds [[path#^id]], but <message>`.
@@ -209,7 +217,8 @@ The root export renders nothing; SVG export is in the Node entry,
   two nodes claiming one name, two nodes whose boxes overlap, or whose labels,
   notes or overlays overlap the other node or its own (touching edges do not), a person's copies of our elements (one finding per set pasted together),
   stale overlays, ones whose target or frame is gone or that were drawn for
-  another screen, notes whose node is gone, notes whose top edge lies inside
+  another screen, marks with no clear corner (`refreshFlow` leaves them, as
+  `unresolved`), notes whose node is gone, notes whose top edge lies inside
   their frame, straight arrows of ours whose ends are more than 12px from where
   `connect` would put them now or inside a frame (Excalidraw moves ends bound
   to a diamond by up to 6px when it opens the drawing), arrows of ours that run
@@ -319,8 +328,8 @@ for the font metrics and export path.
 
 - **SVG** (`node`): `renderScreenSvg(tree, options?)` lays a parsed screen out with core's
   `layoutScreen`, builds its elements with the default `ElementOptions` and
-  exports them, resolving to `{ svg, width, height, boxes }`: the SVG and
-  `screenElements`' size and boxes.
+  exports them, resolving to `{ svg, width, height, boxes, texts }`: the SVG and
+  `screenElements`' size, boxes and texts.
 
   `renderFlowSvg(flow, screens, options?)` exports a flow with `FLOW_MARGIN`
   (16px) around it, so labels at its edge are not cut; its options are
@@ -404,7 +413,7 @@ for the font metrics and export path.
 import { renderScreenSvg } from "@wiredown/excalidraw/node";
 
 const rendered = await renderScreenSvg(parse("button: Save #save").tree);
-// rendered: { svg, width, height, boxes }
+// rendered: { svg, width, height, boxes, texts }
 ```
 
 The Node entry uses a private happy-dom document and lazily installs a

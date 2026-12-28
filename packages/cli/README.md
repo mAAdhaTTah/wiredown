@@ -345,9 +345,13 @@ note. Decision notes stack beside the diamond.
 
 `wiredown flow highlight <flow> <frame> <#id> [--json]` outlines a
 component with the focus colour. `wiredown flow mark <flow> <frame> <#id>
-<label> [--json]` places a filled circle with bound text just outside the
-component's top-left corner, up and left of it by a third of the circle's
-width, so it does not cover what it marks. Quote ids in the shell, for
+<label> [--json]` places a filled circle with bound text just outside a corner
+of the component, out from it by a third of the circle's width, so it does
+not cover what it marks. It takes the first corner, in the order top-left,
+top-right, bottom-left, bottom-right, where the circle covers no text of the
+screen outside the component and no other mark of the frame; when every
+corner covers one, the command fails with `no corner of #<id> is clear of
+text and other marks`. Quote ids in the shell, for
 example `'#invite'`; bare `invite` also works. In a grid with an id,
 `'#grid|row key'` names a row and `'#grid|row key|column header'` a cell, as
 in `'#members|Erik Lund|Role'`. The row key is the row's first cell that is
@@ -466,6 +470,10 @@ drawing, or run "wiredown flow remove <flow> <id>"` (or of `F2's note`,
 - a stale overlay (more than 1px from where refresh would put it), one
   whose component or frame is gone, or one drawn for another screen than
   its frame now embeds;
+- a mark with no corner left for it, because the screen's text or other
+  marks now cover every corner of its component: `mark <label> #<id>: no
+corner of #<id> is clear of text and other marks`. Refresh leaves it in
+  place; remove it, or use `flow highlight`;
 - a note whose frame or decision is gone: `note "<first words…>" is on a
 node that no longer exists; remove it with "wiredown flow remove <flow>
 <id>"`, and the same hint, with the element id, on overlays whose frame or

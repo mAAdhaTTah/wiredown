@@ -8,6 +8,7 @@ import { FlowError } from "./flow";
 import type { EmbedLink, Flow } from "./flow";
 import {
   arrowGeometry,
+  badgeOf,
   centredOn,
   claimedNames,
   copyOf,
@@ -22,7 +23,9 @@ import {
   identity,
   inPersonalGroup,
   markCentre,
+  markTexts,
   newerDataVersion,
+  noCorner,
   nodeAttachments,
   nodeParts,
   NOTE_GAP,
@@ -31,7 +34,7 @@ import {
   placeArrow,
   touch,
 } from "./flow-edit";
-import type { FlowNode } from "./flow-edit";
+import type { Badge, FlowNode } from "./flow-edit";
 import { IMAGE_FILE } from "./screens-path";
 
 /** A screen as it renders now: its export size and the box of each `#id`. */
@@ -39,6 +42,8 @@ export interface ScreenState {
   width: number;
   height: number;
   boxes: Record<string, Box>;
+  /** The box of each text on the screen (`screenElements`); marks keep off them. */
+  texts?: Box[];
 }
 /** A screen embed: the path written in its link, and its block id. */
 export interface ScreenRef {
@@ -187,19 +192,25 @@ interface Placement {
 /**
  * Where an overlay belongs on a frame whose image has `image`'s geometry, as
  * addHighlight and addMark place it; a string says why it has no place.
+ * `badges` are the frame's marks before this one, where they belong; a mark
+ * keeps off them and adds itself, where it is when it has no place.
  */
 function placeOverlay(
   flow: Flow,
   o: Overlay,
   state: FrameState & { screen: ScreenState },
   image: ExcalidrawElementJson,
+  badges: Badge[],
 ): Placement[] | string {
   const box = state.screen.boxes[o.target];
-  if (!box) return `^${state.blockId} has no #${o.target} any more`;
-  const b = overlayBox(image, state.screen, box);
-  if (o.role === "highlight") return [{ element: o.element, ...highlightBounds(b) }];
+  const b = box && overlayBox(image, state.screen, box);
+  if (b && o.role === "highlight") return [{ element: o.element, ...highlightBounds(b) }];
   // a mark keeps its size; it and its bound text centre where addMark puts them
-  const c = markCentre(b.x, b.y, num(o.element.width));
+  const diameter = num(o.element.width);
+  const c = box && b && markCentre(b, diameter, markTexts(image, state.screen, box), badges);
+  if (o.role === "mark") badges.push(c ? { ...c, diameter } : badgeOf(o.element));
+  if (!box) return `^${state.blockId} has no #${o.target} any more`;
+  if (!c) return noCorner(o.target);
   const texts = flow.elements.filter((e) => !e.isDeleted && e.containerId === o.element.id);
   return [o.element, ...texts].map((e) => ({
     element: e,
@@ -589,6 +600,7 @@ export function lintFlow(
           element: e.id,
           message: `note "${noteStart(e)}" overlaps ${frame}; run "wiredown flow refresh" or move it`,
         });
+  const badges = new Map<FrameState, Badge[]>();
   for (const o of liveOverlays(flow)) {
     const at = { frame: o.frame, element: o.element.id };
     const s = states.find((s) => s.image.id === o.anchor);
@@ -603,7 +615,14 @@ export function lintFlow(
         ...at,
         message: `${overlayName(o)} was drawn on ^${o.screen}, but ${s.frame} embeds ^${s.blockId}`,
       });
-    const plan = placeOverlay(flow, o, s as typeof s & { screen: ScreenState }, refreshedImage(s));
+    if (!badges.has(s)) badges.set(s, []);
+    const plan = placeOverlay(
+      flow,
+      o,
+      s as typeof s & { screen: ScreenState },
+      refreshedImage(s),
+      badges.get(s)!,
+    );
     if (typeof plan === "string") {
       out.push({ ...at, message: `${overlayName(o)}: ${plan}; ${removeIt(o.element.id)}` });
     } else if (!plan.every(placed))
@@ -751,9 +770,10 @@ export function refreshFlow(flow: Flow, screens: ScreenLookup): FlowChange[] {
         touchOnce(e);
         out.push({ frame: s.frame, kind: "note", element: e.id });
       }
+    const badges: Badge[] = [];
     for (const o of overlays.filter((o) => o.anchor === s.image.id)) {
       const change = overlayChange(flow, o);
-      const plan = placeOverlay(flow, o, s as typeof s & { screen: ScreenState }, s.image);
+      const plan = placeOverlay(flow, o, s as typeof s & { screen: ScreenState }, s.image, badges);
       if (typeof plan === "string") out.push({ ...change, unresolved: plan });
       else if (!plan.every(placed)) {
         for (const p of plan.filter((p) => !placed(p))) {

@@ -134,6 +134,7 @@ describe("Node SVG export", () => {
       width: screen.width,
       height: screen.height,
       boxes: screen.boxes,
+      texts: screen.texts,
     });
   });
 
