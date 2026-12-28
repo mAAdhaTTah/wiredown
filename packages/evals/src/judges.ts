@@ -60,7 +60,7 @@ export const Efficiency = createJudge<Ctx>("Efficiency", ({ output }) => {
   };
 });
 
-export const JUDGE_SYSTEM =
+const JUDGE_SYSTEM =
   "You grade the work of an AI agent that draws low-fidelity wireframes and user flows " +
   "with the wiredown CLI. You are strict: a criterion passes only when the files and " +
   "images show it. Read every image you are given before you answer. Your last message " +
@@ -71,7 +71,7 @@ const section = (title: string, body: string) => `## ${title}\n\n${body.trim() |
 const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
 
 /** Everything the judge is told about a case, and the criteria to pass or fail. */
-export function rubricPrompt(scenario: Scenario, output: CaseOutput): string {
+function rubricPrompt(scenario: Scenario, output: CaseOutput): string {
   const { checks } = output;
   const after = [
     ...checks.flows.flatMap((flow) => (flow.png ? [flow.png] : [])),
@@ -125,7 +125,7 @@ export function rubricPrompt(scenario: Scenario, output: CaseOutput): string {
  * The share of criteria the judge passed. A criterion it did not answer is
  * failed, and a reply without the JSON object scores 0.
  */
-export function parseRubric(reply: unknown, criteria: number): JudgeResult {
+function parseRubric(reply: unknown, criteria: number): JudgeResult {
   const raw = typeof reply === "string" ? reply : JSON.stringify(reply);
   const failed = { score: 0, metadata: { rationale: `unreadable verdict: ${raw}` } };
   const start = raw.indexOf("{");

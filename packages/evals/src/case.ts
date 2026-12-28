@@ -64,7 +64,7 @@ const OUTPUT_SHOWN = 600;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
-export function command({ tool, input, output, isError }: ToolCall): Command {
+function command({ tool, input, output, isError }: ToolCall): Command {
   const shown =
     text(input.command) || text(input.file_path) || text(input.skill) || JSON.stringify(input);
   return {

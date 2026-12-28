@@ -35,8 +35,6 @@ export interface ClaudeOptions {
   tools: string[];
   /** Replaces Claude Code's system prompt. */
   systemPrompt?: string;
-  /** The executable; found on PATH. */
-  command?: string;
   /** Extra environment, e.g. the PATH that holds wiredown. */
   env?: NodeJS.ProcessEnv;
 }
@@ -51,7 +49,7 @@ export class ClaudeError extends Error {}
  * machine it runs on. The subscription login is used as is; nothing here
  * needs an API key.
  */
-export const claudeArgs = ({
+const claudeArgs = ({
   model,
   tools,
   systemPrompt,
@@ -151,7 +149,7 @@ const blocks = (event: Record<string, unknown>): Record<string, unknown>[] =>
     : [];
 
 /** The events of a `--output-format stream-json` session; lines that are not JSON objects are skipped. */
-export function parseEvents(stdout: string): Record<string, unknown>[] {
+function parseEvents(stdout: string): Record<string, unknown>[] {
   return stdout.split("\n").flatMap((line) => {
     try {
       const json: unknown = JSON.parse(line);
@@ -163,9 +161,7 @@ export function parseEvents(stdout: string): Record<string, unknown>[] {
 }
 
 /** The session's loaded skills and its tool calls, each with its result, in order. */
-export function readTranscript(
-  events: Record<string, unknown>[],
-): Pick<ClaudeRun, "calls" | "skills"> {
+function readTranscript(events: Record<string, unknown>[]): Pick<ClaudeRun, "calls" | "skills"> {
   const calls: ToolCall[] = [];
   const byId = new Map<unknown, ToolCall>();
   let skills: string[] = [];
@@ -204,7 +200,6 @@ interface Exit {
 
 /** Run the child to its end; rejects only when it can't start. */
 function spawnClaude(
-  command: string,
   args: string[],
   prompt: string,
   cwd: string,
@@ -212,7 +207,7 @@ function spawnClaude(
   timeoutMs: number,
 ) {
   return new Promise<Exit>((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("claude", args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -229,9 +224,9 @@ function spawnClaude(
       reject(
         new ClaudeError(
           error.code === "ENOENT" || error.code === "EACCES"
-            ? `"${command}" was not found on PATH or is not executable (${error.code}); ` +
+            ? `claude was not found on PATH or is not executable (${error.code}); ` +
                 "install Claude Code and log in"
-            : `could not start "${command}": ${error.message}`,
+            : `could not start claude: ${error.message}`,
         ),
       );
     });
@@ -249,12 +244,12 @@ function spawnClaude(
  * ClaudeError.
  */
 export async function runClaude(prompt: string, options: ClaudeOptions): Promise<ClaudeRun> {
-  const { timeoutMs, cwd, command = "claude" } = options;
+  const { timeoutMs, cwd } = options;
   const env = { ...process.env, ...options.env };
   for (const name of PARENT_SESSION) delete env[name];
   let exit: Exit;
   try {
-    exit = await spawnClaude(command, claudeArgs(options), prompt, cwd, env, timeoutMs);
+    exit = await spawnClaude(claudeArgs(options), prompt, cwd, env, timeoutMs);
   } catch (error) {
     throw error instanceof ClaudeError ? error : new ClaudeError(String(error));
   }

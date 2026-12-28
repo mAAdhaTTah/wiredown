@@ -62,7 +62,7 @@ const made = (element: Record<string, unknown>): Record<string, unknown> | undef
     ? element.customData.wiredown
     : undefined;
 
-export interface Flow {
+interface Flow {
   /** Screen ids its frames embed. */
   screens: string[];
   /** Ids of its nodes and of elements a person drew, each with a name for messages. */
@@ -72,7 +72,7 @@ export interface Flow {
 }
 
 /** A flow file's drawing, read from the data wiredown keeps on its elements. */
-export function readFlow(markdown: string): Flow {
+function readFlow(markdown: string): Flow {
   const all = elements(markdown);
   // an arrow's label and a decision's question are text bound to them
   const bound = new Map(

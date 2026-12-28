@@ -150,10 +150,3 @@ show, not as the workflow's pass rate.
 - Efficiency counts tool calls, so it rewards skipping the render-and-look
   step the skill asks for; the rubric's readability criterion is what
   catches a drawing nobody looked at.
-
-## Unit tests
-
-`tests/` runs in `pnpm test` and calls no model: the `claude -p` runner
-against a stand-in executable, the judges on made-up cases, and every
-scenario's starting state and prepared solutions through the built CLI
-(build first).
