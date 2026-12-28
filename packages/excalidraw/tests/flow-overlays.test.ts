@@ -18,7 +18,7 @@ import {
 import type { ExcalidrawElementJson } from "../src/index";
 import { bindingFailures, pluginFailures } from "./plugin-checks";
 
-const screen = { width: 100, height: 200 };
+const screen = { width: 100, height: 200, texts: [] };
 const box = { x: 20, y: 30, w: 40, h: 50 };
 test.each([
   [0, 0, 120, 205, 30, 30, 40, 50],

@@ -130,8 +130,8 @@ function lookup(source: string): ScreenLookup {
   return ({ blockId }) => {
     const screen = screens.find((s) => s.id === blockId);
     if (!screen) return { ok: false, message: `no ^${blockId}` };
-    const { width, height, boxes } = screenElements(layoutScreen(screen.tree));
-    return { ok: true, screen: { width, height, boxes } };
+    const { width, height, boxes, texts } = screenElements(layoutScreen(screen.tree));
+    return { ok: true, screen: { width, height, boxes, texts } };
   };
 }
 

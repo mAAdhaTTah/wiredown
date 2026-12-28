@@ -987,7 +987,7 @@ export interface OverlayOptions {
   target: string;
   box: { x: number; y: number; w: number; h: number };
   /** `texts` are the screen's text boxes (`screenElements`), which a mark's badge keeps off. */
-  screen: { width: number; height: number; texts?: OverlayOptions["box"][] };
+  screen: { width: number; height: number; texts: OverlayOptions["box"][] };
 }
 
 /** Map export coordinates through the embed padding and the current image size. */
@@ -1085,9 +1085,7 @@ export function markTexts(
     t.y >= box.y - 0.5 &&
     t.x + t.w <= box.x + box.w + 0.5 &&
     t.y + t.h <= box.y + box.h + 0.5;
-  return (screen.texts ?? [])
-    .filter((t) => !within(t))
-    .map((t) => overlayBox(frameImage, screen, t));
+  return screen.texts.filter((t) => !within(t)).map((t) => overlayBox(frameImage, screen, t));
 }
 /**
  * Where a mark's badge centre goes for a component whose box is `b`: out from

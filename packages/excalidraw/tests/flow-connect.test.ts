@@ -31,7 +31,7 @@ const measure = (text: string) =>
 /** Every embed's screen at the size `tall` was added with, so lint finds nothing stale. */
 const screens: ScreenLookup = () => ({
   ok: true,
-  screen: { width: tall.size.width, height: tall.size.height, boxes: {} },
+  screen: { width: tall.size.width, height: tall.size.height, boxes: {}, texts: [] },
 });
 
 /** Plugin and binding checks pass, and the written file reads back to itself. */

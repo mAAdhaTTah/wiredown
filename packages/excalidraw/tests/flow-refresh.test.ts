@@ -29,13 +29,14 @@ import type {
 import { bindingFailures, pluginFailures } from "./plugin-checks";
 
 const box = { x: 20, y: 30, w: 40, h: 50 };
-const home: ScreenState = { width: 100, height: 200, boxes: { invite: box } };
-const other: ScreenState = { width: 300, height: 100, boxes: {} };
+const home: ScreenState = { width: 100, height: 200, boxes: { invite: box }, texts: [] };
+const other: ScreenState = { width: 300, height: 100, boxes: {}, texts: [] };
 // the home screen after a row was added and it grew wider
 const grown: ScreenState = {
   width: 140,
   height: 260,
   boxes: { invite: { x: 30, y: 90, w: 60, h: 50 } },
+  texts: [],
 };
 /** Screens by `path#^id`, or by block id for any path. */
 const lookup =
@@ -345,7 +346,7 @@ test("a hand-made screen embed is linted for its screen, and left alone by refre
     "utf8",
   );
   const flow = parseFlow(text);
-  const size = { width: 100, height: 100, boxes: {} };
+  const size = { width: 100, height: 100, boxes: {}, texts: [] };
   const known = { "simplified-tree": size, "review-view": size };
   expect(lintFlow(flow, lookup(known)).map((f) => f.message)).toEqual([
     "an image embeds [[screens#^review-applied]], but screens.md has no ^review-applied",
@@ -534,7 +535,7 @@ test("a note whose frame or decision is gone is reported", () => {
   ]);
 });
 
-const shrunk: ScreenState = { width: 100, height: 120, boxes: { invite: box } };
+const shrunk: ScreenState = { width: 100, height: 120, boxes: { invite: box }, texts: [] };
 const add = (flow: Flow, screenId: string, size: ScreenState, place?: { below: string }) =>
   addScreen(flow, {
     screenId,
@@ -1030,8 +1031,8 @@ test("retained notes precede displaced notes restored in vertical order", () => 
 
 test("lint reports arrows that cross a label or note", () => {
   // issue 54: D1, F1 right of it, F2 below F1, a shorter F3 right of F1
-  const tall: ScreenState = { width: 300, height: 400, boxes: {} };
-  const short: ScreenState = { width: 300, height: 120, boxes: {} };
+  const tall: ScreenState = { width: 300, height: 400, boxes: {}, texts: [] };
+  const short: ScreenState = { width: 300, height: 120, boxes: {}, texts: [] };
   const screens = lookup({ tall, short });
   const screen = (screenId: string, title: string, size: ScreenState, place?: Place) =>
     addScreen(flow, { screenId, title, path: "screens", size, ...(place ? { place } : {}) });
@@ -1082,7 +1083,7 @@ test("lint reports arrows that cross a label or note", () => {
 });
 
 test("a rotated label is crossed where it is drawn, not where its box was", () => {
-  const tall: ScreenState = { width: 300, height: 400, boxes: {} };
+  const tall: ScreenState = { width: 300, height: 400, boxes: {}, texts: [] };
   const screens = lookup({ tall });
   const flow = newFlow();
   addScreen(flow, { screenId: "tall", title: "Agents list", path: "screens", size: tall });

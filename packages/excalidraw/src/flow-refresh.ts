@@ -43,7 +43,7 @@ export interface ScreenState {
   height: number;
   boxes: Record<string, Box>;
   /** The box of each text on the screen (`screenElements`); marks keep off them. */
-  texts?: Box[];
+  texts: Box[];
 }
 /** A screen embed: the path written in its link, and its block id. */
 export interface ScreenRef {

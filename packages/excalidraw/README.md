@@ -128,7 +128,7 @@ The root export renders nothing; SVG export is in the Node entry,
   `addHighlight(flow, frame, { target, box, screen })` returns an outline id;
   `addMark(flow, frame, { target, box, screen, label })` returns the circle id,
   with its text bound to it. Their `OverlayOptions` are the `target` id, its
-  `box` from `screenElements` and the `screen`'s `{ width, height }`. Highlights
+  `box` from `screenElements` and the `screen`'s `{ width, height, texts }`. Highlights
   have a 4px outset; badges are at least 32px wide, else the size Excalidraw
   gives an ellipse around their label, so it does not resize them.
   A badge's centre is out from a corner of the component by a third of its
@@ -137,7 +137,7 @@ The root export renders nothing; SVG export is in the Node entry,
   where it covers none of the `screen`'s `texts` (from `screenElements`; those
   inside the component's box are its own and do not count) and no earlier mark
   of the frame; `addMark` throws a `FlowError` when every corner covers one.
-  Without `texts` only other marks count. Neither is bound to the
+  Neither is bound to the
   image; both join the frame's group. `frameImage(flow, frame)` is a frame's
   image element. Overlays record
   `{ v: 1, id, role: "highlight" | "mark", frame, screen, target, label?, anchor }`
@@ -201,7 +201,7 @@ The root export renders nothing; SVG export is in the Node entry,
   `ScreenRef`, `{ path, blockId }` (the path as written in the link, so two
   screens files with one block id are never confused), it returns
   `{ ok: true, screen }`, where `screen` is a `ScreenState`,
-  `{ width, height, boxes, texts? }` from `screenElements`, or
+  `{ width, height, boxes, texts }` from `screenElements`, or
   `{ ok: false, message }` saying why there is none. The message stands
   alone (`ui.md has no ^team`); findings add
   `embeds [[path#^id]], but <message>`.
