@@ -42,8 +42,12 @@ export type ComponentType =
   | "field"
   | "section"
   | "spin";
-/** Lines of a variant block (see variants.ts); they are resolved away before layout. */
-export type DirectiveType = "extends" | "remove" | "after" | "before" | "rows" | "replace";
+/**
+ * Lines of a variant block (see variants.ts); they are resolved away before
+ * layout, except overlay, which layout() draws over the screen.
+ */
+export type DirectiveType =
+  "extends" | "remove" | "after" | "before" | "rows" | "replace" | "overlay";
 export type NodeType = "root" | ComponentType | DirectiveType;
 
 export interface SpecNode {
@@ -70,6 +74,8 @@ export interface ParseError {
 export interface ParseResult {
   tree: SpecNode;
   errors: ParseError[];
+  /** Things that draw, but probably not as meant. */
+  warnings: ParseError[];
 }
 
 // ---------- geometry ----------

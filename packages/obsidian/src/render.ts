@@ -1,4 +1,4 @@
-import { check, checkScreens, extendsId, formatError, layoutScreen } from "@wiredown/core";
+import { checkScreens, extendsId, formatError, layoutScreen, resolve } from "@wiredown/core";
 import type { Screen } from "@wiredown/core";
 import { screenElements } from "@wiredown/excalidraw";
 
@@ -83,7 +83,7 @@ export async function renderBlock(
     const all = checkScreens(note);
     const index = findScreen(all.screens, source, section);
     const screen = all.screens[index];
-    const local = check(source);
+    const local = resolve(source);
     const belongs = (d: { line: number; screen?: string }) =>
       screen &&
       (d.screen !== undefined

@@ -77,4 +77,5 @@ export const COMPONENTS: Record<NodeType, Component> = {
   before: nothing,
   rows: nothing,
   replace: nothing,
+  overlay: nothing,
 };
