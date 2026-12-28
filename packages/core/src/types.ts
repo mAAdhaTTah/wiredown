@@ -74,6 +74,8 @@ export interface ParseError {
 export interface ParseResult {
   tree: SpecNode;
   errors: ParseError[];
+  /** Things that draw, but probably not as meant. */
+  warnings: ParseError[];
 }
 
 // ---------- geometry ----------

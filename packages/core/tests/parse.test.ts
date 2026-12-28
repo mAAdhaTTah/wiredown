@@ -178,6 +178,7 @@ describe("errors", () => {
     expect(parse("")).toEqual({
       tree: { type: "root", text: "", body: [], children: [], opts: {} },
       errors: [],
+      warnings: [],
     });
   });
 });

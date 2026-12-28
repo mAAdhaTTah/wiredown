@@ -247,17 +247,19 @@ function resolveAt(
   chain: string[],
   own: (line: number) => number,
 ): ParseResult {
-  const { tree, errors } = parseAt(source, own);
+  // the warnings are the block's own: a base's are reported where the base is
+  const { tree, errors, warnings } = parseAt(source, own);
   const baseId = extendsId(source);
   if (!baseId) {
     check(tree, errors, false);
-    return { tree, errors };
+    return { tree, errors, warnings };
   }
   const head = tree.children[0];
   const line = head?.line ?? 1;
   const fail = (message: string): ParseResult => ({
     tree: { ...tree, children: [] },
     errors: [...errors, { line, message }],
+    warnings,
   });
   if (!new RegExp(`^${BLOCK_ID.source}$`).test(baseId)) {
     return fail(`extends: invalid screen id "${baseId}"; use letters, digits and hyphens`);
@@ -413,12 +415,26 @@ function resolveAt(
       }
     }
   }
-  return { tree: out, errors };
+  return { tree: out, errors, warnings };
 }
 
-/** Parses a block and, if it is a variant, applies it to the screen it extends. */
+/**
+ * Parses a block and, if it is a variant, applies it to the screen it
+ * extends. Also reports a block with nothing to draw.
+ */
 export function resolve(source: string, options: ResolveOptions = {}): ParseResult {
-  return resolveAt(source, options, [], options.ownLine ?? ((line) => line));
+  const result = resolveAt(source, options, [], options.ownLine ?? ((line) => line));
+  const { tree, errors } = result;
+  if (!firstLine(source)) {
+    errors.push({ line: 1, message: "the block is empty; write at least one component" });
+  } else if (!errors.length && !tree.children.length) {
+    // a variant whose changes remove everything
+    errors.push({
+      line: 1,
+      message: "the screen is empty after its changes; keep at least one component",
+    });
+  }
+  return result;
 }
 
 // ---------- back to text ----------

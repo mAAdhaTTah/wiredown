@@ -1,7 +1,6 @@
-import { check } from "./check";
 import { closingFence, FENCE_KEYWORD } from "./detect";
 import type { SpecNode } from "./types";
-import { BLOCK_ID } from "./variants";
+import { BLOCK_ID, resolve } from "./variants";
 
 const ID = new RegExp(`^${BLOCK_ID.source}$`);
 
@@ -122,7 +121,7 @@ export function checkScreens(
   /** What to add to a block's line for the line a message names. */
   const at = (screen: Screen) => (options.blockLines ? 0 : screen.line - 1);
   const checked = screens.map((screen) => {
-    const result = check(screen.source, {
+    const result = resolve(screen.source, {
       lookup: (id) => byId.get(id)?.source,
       known: () => [...byId.keys()],
       // the lines a message names are file lines too: a base's, and the block's own
