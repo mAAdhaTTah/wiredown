@@ -364,7 +364,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "rounded": false,
       "stroke": false,
       "strokeWidth": 1,
-      "w": 285,
+      "w": 382,
       "x": 16,
       "y": 108,
     },
@@ -375,7 +375,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "rounded": false,
       "stroke": false,
       "strokeWidth": 1,
-      "w": 285,
+      "w": 382,
       "x": 16,
       "y": 178,
     },
@@ -386,7 +386,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "rounded": false,
       "stroke": true,
       "strokeWidth": 2,
-      "w": 285,
+      "w": 382,
       "x": 16,
       "y": 108,
     },
@@ -398,7 +398,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
           143,
         ],
         [
-          301,
+          398,
           143,
         ],
       ],
@@ -412,7 +412,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
           178,
         ],
         [
-          301,
+          398,
           178,
         ],
       ],
@@ -422,11 +422,11 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "kind": "line",
       "points": [
         [
-          72,
+          104.33333333333334,
           108,
         ],
         [
-          72,
+          104.33333333333334,
           213,
         ],
       ],
@@ -436,11 +436,11 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "kind": "line",
       "points": [
         [
-          227,
+          291.6666666666667,
           108,
         ],
         [
-          227,
+          291.6666666666667,
           213,
         ],
       ],
@@ -459,7 +459,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "kind": "text",
       "text": "Role",
       "w": 36,
-      "x": 82,
+      "x": 114.33333333333334,
       "y": 115,
     },
     {
@@ -467,7 +467,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "kind": "text",
       "text": "Active",
       "w": 54,
-      "x": 237,
+      "x": 301.6666666666667,
       "y": 115,
     },
     {
@@ -483,7 +483,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "kind": "text",
       "text": "Developer",
       "w": 81,
-      "x": 82,
+      "x": 114.33333333333334,
       "y": 150,
     },
     {
@@ -494,22 +494,22 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "stroke": true,
       "strokeWidth": 1,
       "w": 14,
-      "x": 257,
+      "x": 337.83333333333337,
       "y": 153.5,
     },
     {
       "kind": "line",
       "points": [
         [
-          260,
+          340.83333333333337,
           160.5,
         ],
         [
-          263,
+          343.83333333333337,
           164.5,
         ],
         [
-          269,
+          349.83333333333337,
           155.5,
         ],
       ],
@@ -528,7 +528,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "kind": "text",
       "text": "Project manager",
       "w": 135,
-      "x": 82,
+      "x": 114.33333333333334,
       "y": 185,
     },
     {
@@ -539,7 +539,7 @@ exports[`snapshots > draws the prototype's example 1`] = `
       "stroke": true,
       "strokeWidth": 1,
       "w": 14,
-      "x": 257,
+      "x": 337.83333333333337,
       "y": 188.5,
     },
     {
