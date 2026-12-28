@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ICON_NAMES } from "../src/icons";
 import { parse } from "../src/parse";
 import { resolve } from "../src/variants";
 
@@ -50,7 +51,7 @@ describe("warnings", () => {
     expect(parse("").errors).toEqual([]);
   });
 
-  it("warns about a {name} one letter off an icon", () => {
+  it("warns about a {name} near an icon, naming the icon", () => {
     expect(resolve("alert: {warnin} Disk almost full\nbutton: {Serch}").warnings).toEqual([
       {
         line: 1,
@@ -63,9 +64,17 @@ describe("warnings", () => {
     ]);
   });
 
-  it("stays silent about braces that are not near an icon", () => {
-    expect(resolve("text: Hello {name}, you have {count} messages").warnings).toEqual([]);
+  it("warns about a {name} that is no icon and near none, listing the icons", () => {
+    const known = `known icons: ${ICON_NAMES.join(", ")}`;
+    expect(resolve("alert: {success} x\ntext: Hello {name}, [Undo]").warnings).toEqual([
+      { line: 1, message: `{success} is not an icon, so it is drawn as text; ${known}` },
+      { line: 2, message: `{name} is not an icon, so it is drawn as text; ${known}` },
+    ]);
+  });
+
+  it("stays silent about an icon in any case and braces that hold no name", () => {
     expect(resolve("text: {Info} and {SEARCH}").warnings).toEqual([]);
+    expect(resolve("text: {0} of {a.b} and {}").warnings).toEqual([]);
   });
 
   it("warns about characters Excalifont has no width for, per line", () => {

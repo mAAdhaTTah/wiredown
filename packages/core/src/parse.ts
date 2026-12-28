@@ -176,11 +176,12 @@ const LATE_ID = /(?<!\\)\(([^()]*)\)\s+(#[a-z][a-z0-9-]*)\s*$/;
 /** Warnings for one source line. */
 function lineWarnings(text: string): string[] {
   const out: string[] = [];
-  // "{warnin}" is drawn as text; only a near miss of an icon name is likely a typo
+  // "{success}" is drawn as text, which is never meant: {name} is only for icons
   for (const [token, name] of text.matchAll(/\{([a-zA-Z-]+)\}/g)) {
     if (isIcon(name)) continue;
-    const icon = ICON_NAMES.find((n) => distance(name.toLowerCase(), n) === 1);
-    if (icon) out.push(`${token} is not an icon, so it is drawn as text; did you mean {${icon}}?`);
+    const guess = nearest(name, ICON_NAMES);
+    const hint = guess ? `did you mean {${guess}}?` : `known icons: ${ICON_NAMES.join(", ")}`;
+    out.push(`${token} is not an icon, so it is drawn as text; ${hint}`);
   }
   const chars = excalifont.unmeasured(text);
   if (chars.length) {
