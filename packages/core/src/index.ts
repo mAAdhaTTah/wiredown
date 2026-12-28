@@ -2,9 +2,7 @@ export { FENCE_KEYWORD } from "./detect";
 export { formatError, nearest, parse } from "./parse";
 export { CATALOG, COMMON_FLAGS } from "./catalog";
 export type { CatalogEntry } from "./catalog";
-export { check } from "./check";
 export { gridKeys } from "./components/grid";
-export type { CheckResult } from "./check";
 export { extendsId, resolve, serialize } from "./variants";
 export type { Lookup, ResolveOptions } from "./variants";
 export {

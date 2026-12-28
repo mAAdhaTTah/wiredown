@@ -1,4 +1,4 @@
-import { check, layoutScreen, parseScreens } from "@wiredown/core";
+import { layoutScreen, parseScreens, resolve } from "@wiredown/core";
 import { screenElements } from "@wiredown/excalidraw";
 import { expect, it, vi } from "vitest";
 import { findScreen, isVariant, MISSING_PLUGIN, renderBlock } from "../src/render";
@@ -20,7 +20,7 @@ it("exports core elements into the required container", async () => {
   const { el, ea, api } = setup();
   await renderBlock(el, source, fence(source), api, "light");
   expect(ea.copyViewElementsToEAforEditing).toHaveBeenCalledWith(
-    screenElements(layoutScreen(check(source).tree)).elements,
+    screenElements(layoutScreen(resolve(source).tree)).elements,
   );
   expect(el.querySelector('.wiredown-block[data-renderer="excalidraw"] svg')).not.toBeNull();
   expect(ea.destroy).toHaveBeenCalledOnce();

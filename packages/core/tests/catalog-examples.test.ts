@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { CATALOG } from "../src/catalog";
-import { check } from "../src/check";
+import { resolve } from "../src/variants";
 import { parse } from "../src/parse";
 import type { SpecNode } from "../src/types";
 
@@ -12,7 +12,7 @@ it.each(CATALOG)("checks the $type catalog example", (entry) => {
     entry.type === "rows"
       ? "grid #target\nName | Status\nAnna | Invited"
       : "text: Original #target\ntext: Kept";
-  const result = check(entry.example, { lookup: (id) => (id === "base" ? base : undefined) });
+  const result = resolve(entry.example, { lookup: (id) => (id === "base" ? base : undefined) });
   expect(result.errors).toEqual([]);
   expect(result.warnings).toEqual([]);
   // Directives are consumed by resolution; confirm their parsed type too.

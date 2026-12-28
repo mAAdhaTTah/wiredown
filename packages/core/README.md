@@ -33,22 +33,22 @@ The root export is the whole public API.
 
 - **Fenced blocks** (`detect`): `FENCE_KEYWORD` (`wiredown`), the info
   string of a fenced code block that holds a spec.
-- **Parsing** (`parse`): `parse(source)` returns `{ tree, errors }`, a
-  `SpecNode` tree and `ParseError`s with 1-based lines. `formatError(error)`
-  gives `line 3: …`. `nearest(word, known)` is the "did you mean" lookup.
+- **Parsing** (`parse`): `parse(source)` returns a `ParseResult`,
+  `{ tree, errors, warnings }`: a `SpecNode` tree, and `ParseError`s with
+  1-based lines. `warnings` are about what draws but is probably a mistake
+  (a misspelt icon, characters the font lacks, brackets drawn as text, grid
+  rows longer than their header). `formatError(error)` gives `line 3: …`.
+  `nearest(word, known)` is the "did you mean" lookup.
 - **Catalog** (`catalog`): `CATALOG`, a `CatalogEntry` for every component
   and variant directive: its node type, keywords, description, a minimal
   `example`, and the flags and number options it takes. `COMMON_FLAGS` are
   the flags every component takes.
-- **Checking** (`check`): `check(source, options)` resolves a block as
-  `resolve` does and returns a `CheckResult`: the tree, the errors and
-  `warnings` about what draws but is probably a mistake (a misspelt icon,
-  characters the font lacks, brackets drawn as text, grid rows longer than
-  their header).
 - **Variants** (`variants`): `resolve(source, { lookup, known })` parses a
   block and, when its first line is `extends: <id>`, applies it to the
   screen `lookup(id)` returns. Use `resolve` rather than `parse` for any
-  block that may be a variant; its options are a `ResolveOptions`, with
+  block that may be a variant: it also reports a block with nothing to
+  draw, and a variant's warnings are its own, without those of the screen
+  it extends. Its options are a `ResolveOptions`, with
   `lookup` a `Lookup`, an optional `lineOf` that maps a base screen's
   lines for its errors, and an optional `ownLine` that maps the block's own
   lines where a message names one ("first on line 3"). An error's `line`
