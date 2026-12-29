@@ -1,12 +1,5 @@
 import { checkScreens, layoutScreen } from "@wiredown/core";
-import {
-  addScreen,
-  embedSize,
-  newFlow,
-  parseFlow,
-  screenElements,
-  serializeFlow,
-} from "@wiredown/excalidraw";
+import { addScreen, embedSize, newFlow, screenElements, serializeFlow } from "@wiredown/excalidraw";
 import type { ExcalidrawElementJson } from "@wiredown/excalidraw";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Block } from "../src/gitea";
@@ -44,11 +37,15 @@ function blocks(...items: [string, string?][]): Block[] {
   });
 }
 
+type Served = BodyInit | (() => Response);
+
 /** Same-origin fetches served from a map; anything else is a 404. */
-function serve(files: Record<string, string>) {
-  const fetch = vi.fn(async (url: string) =>
-    url in files ? new Response(files[url]) : new Response("", { status: 404 }),
-  );
+function serve(files: Record<string, Served>) {
+  const fetch = vi.fn(async (url: string) => {
+    const file = files[url];
+    if (file === undefined) return new Response("", { status: 404 });
+    return typeof file === "function" ? file() : new Response(file);
+  });
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
@@ -229,25 +226,127 @@ function flowTarget() {
   return { element, url: FLOW_URL, root: "http://localhost:3000/me/app/raw/branch/main/" };
 }
 
-it("lists an image that embeds a whole file or a heading as not drawn", async () => {
-  const flow = parseFlow(flowFile([["one", "screens"]]));
-  const image = flow.elements.find((e) => e.type === "image")!;
-  for (const [id, link] of Object.entries({
-    picture: { path: "pic.png" },
-    heading: { path: "notes", heading: "Intro" },
-  })) {
-    flow.elements.push({ ...image, id, fileId: id });
-    flow.embeds.set(id, link);
+const ROOT = "http://localhost:3000/me/app/raw/branch/main/";
+
+/** Draws a flow of an image for each embed: `image0`, `image1`, ... */
+async function drawImages(
+  embeds: { path: string; heading?: string }[],
+  files: Record<string, Served>,
+) {
+  const flow = newFlow();
+  for (const [i, embed] of embeds.entries()) {
+    const id = `image${i}`;
+    flow.elements.push({ id, type: "image", fileId: id, status: "pending" });
+    flow.embeds.set(id, embed);
   }
-  serve({ [FLOW_URL]: serializeFlow(flow), [SCREENS_URL]: fence("text: One", "one") });
-  const target = flowTarget();
-  await render({ blocks: [], flow: target, theme: "light" }, fakeExport(100, 50), document);
-  expect(
-    target.element.closest(".wiredown-flow")!.querySelector(".wiredown-notice")!.textContent,
-  ).toBe(
-    "Not drawn:[[pic.png]]: only screen blocks (#^id) are drawn here" +
-      "[[notes#Intro]]: only screen blocks (#^id) are drawn here",
+  const fetch = serve({ [FLOW_URL]: serializeFlow(flow), ...files });
+  const exportSvg = fakeExport();
+  await render({ blocks: [], flow: flowTarget(), theme: "light" }, exportSvg, document);
+  const scene = exportSvg.mock.calls.at(-1)![0];
+  // the flow is drawn whatever happens to its images
+  expect(document.querySelector(".wiredown-flow svg")).not.toBeNull();
+  return {
+    files: scene.files as Record<string, { dataURL: string; mimeType: string }>,
+    status: (id: string) => scene.elements.find((e) => e.id === id)!.status,
+    fetched: fetch.mock.calls.map(([url]) => url).filter((url) => /\.(png|jpg|svg)$/i.test(url)),
+    notice: [...document.querySelectorAll(".wiredown-notice li")].map((li) => li.textContent),
+  };
+}
+
+it("draws an image that embeds an image file, fetching each file once", async () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>é</text></svg>';
+  const { files, status, fetched, notice } = await drawImages(
+    [
+      { path: "img/pic.png" },
+      { path: "../img/pic.png" },
+      { path: "logo.svg" },
+      { path: "photo.JPG" },
+    ],
+    {
+      [ROOT + "img/pic.png"]: png,
+      [ROOT + "flows/logo.svg"]: svg,
+      [ROOT + "photo.JPG"]: png,
+    },
   );
+  const base64 = Buffer.from(png).toString("base64");
+  expect(files.image0).toMatchObject({
+    mimeType: "image/png",
+    dataURL: `data:image/png;base64,${base64}`,
+  });
+  expect(files.image1!.dataURL).toBe(files.image0!.dataURL);
+  expect(files.image2).toMatchObject({
+    mimeType: "image/svg+xml",
+    dataURL: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+  });
+  expect(files.image3!.dataURL).toBe(`data:image/jpeg;base64,${base64}`);
+  for (const id of ["image0", "image1", "image2", "image3"]) expect(status(id)).toBe("saved");
+  expect(fetched).toEqual([
+    ROOT + "img/pic.png",
+    // a bare name is tried from the root, then from the flow's folder
+    ROOT + "logo.svg",
+    ROOT + "flows/logo.svg",
+    ROOT + "photo.JPG",
+  ]);
+  expect(notice).toEqual([]);
+});
+
+it("lists an image file it cannot draw, a whole Markdown file and a heading as not drawn", async () => {
+  const { files, status, fetched, notice } = await drawImages(
+    [
+      { path: "gone.png" },
+      { path: "gone.png" },
+      { path: "../../secret.png" },
+      { path: "notes" },
+      { path: "notes", heading: "Intro" },
+      { path: "pic.png", heading: "Intro" },
+    ],
+    {},
+  );
+  const only = "only screen blocks (#^id) and PNG, JPEG, GIF, WebP and SVG files are drawn here";
+  expect(notice).toEqual([
+    "Not drawn:",
+    `[[gone.png]]: no gone.png was found in ${ROOT}`,
+    `[[../../secret.png]]: it points outside ${ROOT}`,
+    `[[notes]]: ${only}`,
+    `[[notes#Intro]]: ${only}`,
+    `[[pic.png#Intro]]: ${only}`,
+  ]);
+  expect(fetched).toEqual([ROOT + "gone.png", ROOT + "flows/gone.png"]);
+  expect(files).toEqual({});
+  expect(status("image0")).toBe("pending");
+});
+
+it("lists an image file that is too large or cannot be fetched, and draws the others", async () => {
+  const limit = 5 * 1024 * 1024;
+  const cancelled = vi.fn();
+  const { files, fetched, notice } = await drawImages(
+    ["declared", "actual", "broken", "offline", "largest"].map((name) => ({ path: `${name}.png` })),
+    {
+      // refused from its Content-Length, without reading the body
+      [ROOT + "declared.png"]: () =>
+        new Response(new ReadableStream({ cancel: cancelled }), {
+          headers: { "content-length": String(limit + 1) },
+        }),
+      [ROOT + "actual.png"]: new Uint8Array(limit + 1),
+      [ROOT + "broken.png"]: () => new Response("", { status: 500 }),
+      [ROOT + "offline.png"]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+      [ROOT + "largest.png"]: new Uint8Array(limit),
+    },
+  );
+  expect(notice).toEqual([
+    "Not drawn:",
+    "[[declared.png]]: larger than 5 MiB",
+    "[[actual.png]]: larger than 5 MiB",
+    `[[broken.png]]: ${ROOT}broken.png: HTTP 500`,
+    "[[offline.png]]: Failed to fetch",
+  ]);
+  expect(cancelled).toHaveBeenCalledOnce();
+  // each ends the search: no other folder is tried
+  expect(fetched).toHaveLength(5);
+  expect(Object.keys(files)).toEqual(["image4"]);
 });
 
 it("draws a flow above the page with each embedded screen as a padded SVG file", async () => {

@@ -120,7 +120,7 @@ async function waitFor(url: string) {
 export async function commit(
   gitea: Gitea,
   repo: string,
-  files: Record<string, string>,
+  files: Record<string, string | Uint8Array>,
   newBranch?: string,
 ) {
   await gitea.api("POST", `/repos/${USER}/${repo}/contents`, {

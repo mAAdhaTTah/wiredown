@@ -25,14 +25,16 @@ export function paddedScreenSvg(svg: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${padded.width}" height="${padded.height}" viewBox="0 0 ${padded.width} ${padded.height}">${svg.replace("<svg ", `<svg x="${SCREEN_INSET.x}" y="${SCREEN_INSET.y}" `)}</svg>`;
 }
 
-/** A base64 `data:` URL of an SVG document, in any runtime with btoa. */
-export function svgDataUrl(svg: string): string {
-  const bytes = new TextEncoder().encode(svg);
+/** A base64 `data:` URL of a file's bytes, in any runtime with btoa. */
+export function dataUrl(mediaType: string, bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000)
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return "data:image/svg+xml;base64," + btoa(binary);
+  return `data:${mediaType};base64,${btoa(binary)}`;
 }
+
+/** A base64 `data:` URL of an SVG document. */
+export const svgDataUrl = (svg: string) => dataUrl("image/svg+xml", new TextEncoder().encode(svg));
 
 export interface FlowScene {
   elements: ExcalidrawElementJson[];
