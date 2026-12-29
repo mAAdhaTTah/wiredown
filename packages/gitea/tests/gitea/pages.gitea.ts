@@ -10,6 +10,14 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { commit, PASSWORD, startGitea, USER, type Gitea } from "./gitea";
 
+/** A 1x1 PNG. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+/** An SVG that references a remote image. */
+const REMOTE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><image href="https://attacker.invalid/inner.png" width="20" height="20"/></svg>';
 const NOTE = "Maja accepts the invitation.";
 const REPO = `/${USER}/app`;
 const FILE = `${REPO}/src/branch/main`;
@@ -37,7 +45,7 @@ async function screensFile(): Promise<string> {
 }
 
 /** The repository's files: screens, a broken block, and flows made with the CLI. */
-async function fixtures(): Promise<Record<string, string>> {
+async function fixtures(): Promise<Record<string, string | Uint8Array>> {
   const dir = await mkdtemp(join(tmpdir(), "wd-gitea-"));
   try {
     await mkdir(join(dir, "flows"));
@@ -63,10 +71,7 @@ async function fixtures(): Promise<Record<string, string>> {
     const urls = [
       "https://attacker.invalid/track.png",
       "//attacker.invalid/x",
-      "data:image/svg+xml," +
-        encodeURIComponent(
-          '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><image href="https://attacker.invalid/inner.png" width="20" height="20"/></svg>',
-        ),
+      "data:image/svg+xml," + encodeURIComponent(REMOTE_SVG),
     ];
     for (const [i, dataURL] of urls.entries()) {
       const id = `attack${i}`;
@@ -78,7 +83,18 @@ async function fixtures(): Promise<Record<string, string>> {
       };
       attack.elements.push({ ...image, id, fileId: id, x: i * 30, y: -100 });
     }
+    // Images that embed files from the repository. Gitea draws these links too,
+    // from the flow's folder, so the paths are relative to it.
+    const pictures = parseFlow(text);
+    for (const [i, path] of ["./images/dot.png", "./images/remote.svg"].entries()) {
+      const id = `picture${i}`;
+      pictures.embeds.set(id, { path });
+      pictures.elements.push({ ...image, id, fileId: id, x: i * 30, y: -100 });
+    }
     return {
+      "flows/images/dot.png": PNG,
+      "flows/images/remote.svg": REMOTE_SVG,
+      "flows/pictures.excalidraw.md": serializeFlow(pictures),
       "screens.md": await readFile(screens, "utf8"),
       "broken.md": BROKEN,
       "flows/f.excalidraw.md": text,
@@ -280,6 +296,24 @@ it("draws a hostile flow without leaving Gitea's origin", async () => {
   expect(text).toContain("image file attack1:");
   expect(text).not.toContain("image file attack2:");
   expect(visit.errors).toEqual([]);
+  await visit.page.close();
+});
+
+it("draws image files from the repository without leaving Gitea's origin", async () => {
+  const visit = await open(anonymous, `${FILE}/flows/pictures.excalidraw.md`);
+  const svg = visit.page.locator(".wiredown-flow svg.wiredown-svg");
+  await svg.waitFor();
+  await settle(visit);
+  const hrefs = await svg
+    .locator("image")
+    .evaluateAll((images) => images.map((image) => image.getAttribute("href")));
+  expect(hrefs).toContain(`data:image/png;base64,${PNG.toString("base64")}`);
+  expect(hrefs).toContain(
+    `data:image/svg+xml;base64,${Buffer.from(REMOTE_SVG).toString("base64")}`,
+  );
+  expect(await visit.page.locator(".wiredown-notice").textContent()).not.toContain("images/");
+  expect(visit.errors).toEqual([]);
+  await visit.page.screenshot({ path: join(SHOTS, "pictures.png"), fullPage: true });
   await visit.page.close();
 });
 

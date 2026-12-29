@@ -3,17 +3,20 @@
 import { checkScreens, FENCE_KEYWORD, layoutScreen } from "@wiredown/core";
 import type { CheckedScreen, CheckScreensResult, ScreenDiagnostic } from "@wiredown/core";
 import {
+  dataUrl,
   embedNotFound,
   embedSize,
   FLOW_MARGIN,
   flowFrames,
   flowScene,
+  IMAGE_FILE,
+  imageMediaType,
   parseFlow,
   resolveEmbedPath,
   sceneOf,
   screenElements,
 } from "@wiredown/excalidraw";
-import type { ExcalidrawElementJson } from "@wiredown/excalidraw";
+import type { ExcalidrawElementJson, Flow } from "@wiredown/excalidraw";
 import type { Block, FlowTarget, Theme } from "./gitea";
 import { notice } from "./loader";
 import type { Targets } from "./loader";
@@ -76,15 +79,37 @@ function warn(element: Element, what: string, error: unknown, where?: "before" |
   notice(element, `${what}: ${error instanceof Error ? error.message : String(error)}`, where);
 }
 
-/** Fetch text from the page's own origin; nothing else is ever fetched. */
-export async function fetchText(url: string, document: Document): Promise<string | undefined> {
+/** Fetch from the page's own origin, undefined for a 404; nothing else is ever fetched. */
+async function fetchOwn(url: string, document: Document): Promise<Response | undefined> {
   if (new URL(url).origin !== new URL(document.URL).origin)
     throw new Error(`refusing to fetch ${url} from another origin`);
   // a redirect could leave the origin, so it is an error
   const response = await fetch(url, { credentials: "same-origin", redirect: "error" });
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return response.text();
+  return response;
+}
+
+export async function fetchText(url: string, document: Document): Promise<string | undefined> {
+  return (await fetchOwn(url, document))?.text();
+}
+
+/** The largest image file drawn, in bytes. */
+const IMAGE_LIMIT = 5 * 1024 * 1024;
+
+/** Fetch an image file as a data URL, its media type taken from its extension. */
+async function fetchImage(url: string, document: Document): Promise<string | undefined> {
+  const response = await fetchOwn(url, document);
+  if (!response) return undefined;
+  const tooLarge = "larger than 5 MiB";
+  if (Number(response.headers.get("content-length")) > IMAGE_LIMIT) {
+    await response.body?.cancel();
+    throw new Error(tooLarge);
+  }
+  // Content-Length can be absent
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > IMAGE_LIMIT) throw new Error(tooLarge);
+  return dataUrl(imageMediaType(url), bytes);
 }
 
 interface Resolved {
@@ -222,6 +247,62 @@ async function renderBlocks(
   }
 }
 
+/** Why an embed's path did not resolve to a file in the repository. */
+const unresolved = (target: FlowTarget, path: string, reason: "missing" | "outside") =>
+  reason === "outside"
+    ? `it points outside ${target.root}`
+    : embedNotFound(path, new URL(".", target.url).href, target.root);
+
+/**
+ * The flow with each image file an image embeds whole (`[[pic.png]]`)
+ * supplied as its data URL, and why each other whole file or heading, or an
+ * image file that cannot be read, is not drawn.
+ */
+async function withImageFiles(
+  flow: Flow,
+  target: FlowTarget,
+  document: Document,
+): Promise<{ flow: Flow; problems: string[] }> {
+  const fetched = new Map<string, Promise<string | undefined>>();
+  const fetchOnce = (url: string) => {
+    if (!fetched.has(url)) fetched.set(url, fetchImage(url, document));
+    return fetched.get(url)!;
+  };
+  const imageFile = async (path: string) => {
+    const exists = async (url: string) => (await fetchOnce(url)) !== undefined;
+    const found = await resolveEmbedPath(target.url, path, exists, target.root);
+    if (!found.ok) throw new Error(unresolved(target, path, found.reason));
+    return fetchOnce(found.url);
+  };
+  const files = { ...flow.files };
+  const problems = new Set<string>();
+  const elements: ExcalidrawElementJson[] = [];
+  for (const element of flow.elements) {
+    const id = String(element.fileId);
+    const embed = flow.embeds.get(id);
+    if (element.isDeleted || element.type !== "image" || !embed || embed.blockId) {
+      elements.push(element);
+      continue;
+    }
+    const { path, heading } = embed;
+    try {
+      if (heading || !IMAGE_FILE.test(path))
+        throw new Error(
+          "only screen blocks (#^id) and PNG, JPEG, GIF, WebP and SVG files are drawn here",
+        );
+      const dataURL = await imageFile(path);
+      files[id] = { id, mimeType: imageMediaType(path), dataURL, created: 1 };
+      elements.push({ ...element, status: "saved" });
+    } catch (error) {
+      delete files[id];
+      elements.push(element);
+      const why = error instanceof Error ? error.message : String(error);
+      problems.add(`[[${path}${heading ? `#${heading}` : ""}]]: ${why}`);
+    }
+  }
+  return { flow: { ...flow, files, elements }, problems: [...problems] };
+}
+
 async function renderFlow(
   target: FlowTarget,
   exportSvg: ExportSvg,
@@ -232,7 +313,11 @@ async function renderFlow(
   try {
     const text = await fetchText(target.url, document);
     if (text === undefined) throw new Error(`${target.url}: not found`);
-    const flow = parseFlow(text);
+    const { flow, problems: imageProblems } = await withImageFiles(
+      parseFlow(text),
+      target,
+      document,
+    );
     const problems: string[] = [];
     // Each embed's screens file within the repository's raw root, by the
     // part of the CLI's rule a browser can apply (resolveEmbedPath): it
@@ -250,11 +335,7 @@ async function renderFlow(
       const found = await resolveEmbedPath(target.url, path, exists, target.root);
       files.set(
         path,
-        found.ok
-          ? checkScreens(fetched.get(found.url)!)
-          : found.reason === "outside"
-            ? `it points outside ${target.root}`
-            : embedNotFound(path, new URL(".", target.url).href, target.root),
+        found.ok ? checkScreens(fetched.get(found.url)!) : unresolved(target, path, found.reason),
       );
     }
     const serializer = new (document.defaultView?.XMLSerializer ?? XMLSerializer)();
@@ -279,14 +360,7 @@ async function renderFlow(
       return want && (embed.width !== want.width || embed.height !== want.height);
     });
     problems.push(...rejected.map(({ id, reason }) => `image file ${id}: ${reason}`));
-    // an image that embeds a whole file or a heading; the CLI draws image files
-    const whole = new Set<string>();
-    for (const element of flow.elements) {
-      const embed = flow.embeds.get(String(element.fileId));
-      if (element.isDeleted || element.type !== "image" || !embed || embed.blockId) continue;
-      whole.add(`[[${embed.path}${embed.heading ? `#${embed.heading}` : ""}]]`);
-    }
-    for (const link of whole) problems.push(`${link}: only screen blocks (#^id) are drawn here`);
+    problems.push(...imageProblems);
     // Excalifont (5) is shipped, Helvetica (2) is a local font, and the
     // site may have added other families' folders (data-fonts).
     const shipped = new Set([2, 5, ...fonts.split(",").map((f) => FAMILIES[f.trim()])]);

@@ -39,7 +39,7 @@ Sizes (Vite 8.3, `@excalidraw/excalidraw` 0.18.1, React 18.3.1):
 | Download                                            | Minified | Gzip    |
 | --------------------------------------------------- | -------- | ------- |
 | `wiredown.js`, on every page                        | 2.4 KB   | 1.2 KB  |
-| `wiredown-renderer.js`                              | 96 KB    | 35 KB   |
+| `wiredown-renderer.js`                              | 100 KB   | 36 KB   |
 | Renderer and the chunks one drawing used (13 files) | 3.06 MB  | 1.14 MB |
 | Renderer and every chunk (182 files)                | 7.9 MB   | 2.6 MB  |
 
@@ -254,11 +254,20 @@ Drawing-supplied image files must use inline `data:` URLs with media type
 `image/png`, `image/jpeg`, `image/gif`, `image/webp`, or `image/svg+xml`
 (case-insensitive, base64 or plain). Other URLs, media types, and missing or
 non-string values are dropped and listed under "Not drawn:"; image elements
-remain as placeholders. An image that embeds a whole file or a heading
-(`[[pic.png]]`, `[[notes#Intro]]`) is not drawn and is listed there too; the
-CLI draws image files. Generated screen SVGs are unaffected. SVG data URLs
+remain as placeholders. Generated screen SVGs are unaffected. SVG data URLs
 remain images inside Excalidraw's SVG export: `pnpm test:gitea` observes no
 external fetch from an SVG's nested external image reference.
+
+An image that embeds a whole PNG, JPEG, GIF, WebP or SVG file (`[[pic.png]]`)
+is drawn from that file, found as a screens file is and fetched from the
+repository as a data URL. Its kind is taken from its extension. A file that is
+not found, cannot be fetched or is larger than 5 MiB is listed under "Not
+drawn:", and the rest of the flow is still drawn. So is an embed of a Markdown
+file or a heading (`[[notes]]`, `[[notes#Intro]]`). Where a path is not found
+from the root and several files elsewhere match it, the CLI reports an error;
+this script draws the first one it finds in the folders above the flow. An
+image kept in Git LFS is not supported: Gitea serves its pointer file, which
+shows as a broken image.
 
 ### Gitea end-to-end tests
 
