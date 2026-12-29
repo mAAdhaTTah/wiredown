@@ -90,7 +90,8 @@ so whether a running Gitea needs the restart is not checked.
 
 Only Excalifont is shipped. Excalidraw loads a font family from
 `fonts/<Family>/` under `EXCALIDRAW_ASSET_PATH`, which is the loader's own
-folder unless the page set it. To use another of Excalidraw's families,
+folder unless the page set it; the renderer always reads the main Excalifont
+file from its own folder. To use another of Excalidraw's families,
 copy its folder from `@excalidraw/excalidraw/dist/prod/fonts/` (for
 example `Virgil/`) into `fonts/` next to `wiredown.js`, and list the
 folders on the tag in `footer.tmpl`:

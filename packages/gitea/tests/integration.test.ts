@@ -48,6 +48,7 @@ beforeAll(() => {
 
 /** Draws one block and returns its SVG and the font files its rules inline. */
 async function draw(source: string) {
+  fetch.mockClear();
   document.body.innerHTML = "<pre></pre>";
   const element = document.querySelector("pre")!;
   const { render } = (await import(join(assets, "wiredown-renderer.js"))) as Renderer;
