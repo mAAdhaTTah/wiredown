@@ -15,6 +15,12 @@
 /** The image files render draws when an image embeds one whole: `[[pic.png]]`. */
 export const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
+/** The media type of a file `IMAGE_FILE` matches, from its extension. */
+export function imageMediaType(path: string): string {
+  const type = /[^.]*$/.exec(path)![0].toLowerCase();
+  return `image/${{ jpg: "jpeg", svg: "svg+xml" }[type] ?? type}`;
+}
+
 /** An embed path as a file name: `.md` is added unless it names a Markdown or image file. */
 const fileName = (embedPath: string) =>
   /\.md$/i.test(embedPath) || IMAGE_FILE.test(embedPath) ? embedPath : `${embedPath}.md`;

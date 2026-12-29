@@ -40,13 +40,14 @@ export type {
   ScreenState,
   Size,
 } from "./flow-refresh";
-export { FLOW_MARGIN, flowScene } from "./flow-render";
+export { dataUrl, FLOW_MARGIN, flowScene } from "./flow-render";
 export type { FlowScene } from "./flow-render";
 export {
   embedCandidates,
   embedNotFound,
   embedPathFor,
   IMAGE_FILE,
+  imageMediaType,
   isRelativeEmbed,
   resolveEmbedPath,
 } from "./screens-path";

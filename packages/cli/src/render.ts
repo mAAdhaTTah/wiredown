@@ -2,7 +2,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { checkScreens, layoutScreen } from "@wiredown/core";
 import type { Box, CheckedScreen } from "@wiredown/core";
-import { fileEmbedProblem, FlowError, flowFrames, screenElements } from "@wiredown/excalidraw";
+import {
+  fileEmbedProblem,
+  FlowError,
+  flowFrames,
+  imageMediaType,
+  screenElements,
+} from "@wiredown/excalidraw";
 import type { Flow } from "@wiredown/excalidraw";
 import { BACKGROUND, renderFlowSvg, renderScreenSvg, svgToPng } from "@wiredown/excalidraw/node";
 import { embeddedImages, embeddedScreen, embeddedScreens, missingImage } from "./flow";
@@ -150,8 +156,6 @@ function renderResult(
   };
 }
 
-const MEDIA_TYPES: Record<string, string> = { jpg: "jpeg", svg: "svg+xml" };
-
 /**
  * The flow with each image file an image embeds whole (`[[pic.png]]`)
  * supplied as its data URL. An embed that is not drawn is added to
@@ -173,10 +177,10 @@ async function withImageFiles(
     const embed = flow.embeds.get(id);
     elements.push(element);
     if (element.isDeleted || element.type !== "image" || !embed || embed.blockId) continue;
-    const type = /[^.]*$/.exec(embed.path)![0].toLowerCase();
+    const mimeType = imageMediaType(embed.path);
     const problem =
       fileEmbedProblem(embed, missingImage(images)) ??
-      (raster && type === "svg"
+      (raster && mimeType === "image/svg+xml"
         ? `embeds [[${embed.path}]], but SVG images are not drawn in PNG output`
         : undefined);
     const found = images.get(embed.path);
@@ -185,7 +189,6 @@ async function withImageFiles(
       if (problem) problems.push([element.id, problem]);
       continue;
     }
-    const mimeType = `image/${MEDIA_TYPES[type] ?? type}`;
     if (!urls.has(found.path)) {
       const bytes = await fileOp(`cannot read the image ${found.path}`, readFile(found.path));
       urls.set(found.path, `data:${mimeType};base64,${bytes.toString("base64")}`);
