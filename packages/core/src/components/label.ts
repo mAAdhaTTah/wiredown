@@ -169,10 +169,11 @@ export function drawLabel(
 /** Whether a width is over the room, by more than the rounding of adding and removing padding. */
 export const exceeds = (w: number, room: number) => w > room + 0.001;
 
-/** A word of a label's text, or an icon, and the part of the label it is from. */
+/** A word of a label's text, or an icon (without text), and the part of the label it is from. */
 interface Word {
-  part: Part;
   from: Part;
+  text: string;
+  space: boolean;
 }
 
 /**
@@ -180,37 +181,35 @@ interface Word {
  * What has no space before it, as the full stop in "[Undo].", stays with
  * the word it follows.
  */
-function labelAtoms(ctx: DrawContext, label: Label, fontSize?: number): Word[][] {
+function labelAtoms(label: Label): Word[][] {
   const out: Word[][] = [];
   label.parts.forEach((from, i) => {
     if (from.kind === "icon") {
-      out.push([{ part: from, from }]);
+      out.push([{ from, text: "", space: from.space }]);
       return;
     }
-    from.text
-      .split(/\s+/)
-      .filter(Boolean)
-      .forEach((text, k) => {
-        const space = k > 0 || from.space;
-        const part = { ...from, text, m: ctx.measure(text, fontSize), space };
-        const joined = !space && i > 0 && label.parts[i - 1].kind === "text";
-        if (joined) out[out.length - 1].push({ part, from });
-        else out.push([{ part, from }]);
-      });
+    const words = from.text.split(/\s+/).filter(Boolean);
+    words.forEach((text, k) => {
+      const word = { from, text, space: k > 0 || from.space };
+      const joined = !word.space && i > 0 && label.parts[i - 1].kind === "text";
+      if (joined) out[out.length - 1].push(word);
+      else out.push([word]);
+    });
   });
   return out;
 }
 
 /** Words side by side as a label, with those from the same part in one text again. */
 function wordsLabel(ctx: DrawContext, words: Word[], fontSize?: number): Label {
-  const parts: Part[] = [];
-  words.forEach(({ part, from }, i) => {
-    const last = parts[parts.length - 1];
-    if (part.kind === "text" && last?.kind === "text" && words[i - 1].from === from) {
-      const text = `${last.text} ${part.text}`;
-      parts[parts.length - 1] = { ...last, text, m: ctx.measure(text, fontSize) };
-    } else parts.push(part);
-  });
+  const runs: Word[] = [];
+  for (const word of words) {
+    const last = runs[runs.length - 1];
+    if (last?.from === word.from) last.text += ` ${word.text}`;
+    else runs.push({ ...word });
+  }
+  const parts = runs.map(({ from, text, space }): Part =>
+    from.kind === "icon" ? from : { ...from, text, m: ctx.measure(text, fontSize), space },
+  );
   return labelOf(ctx, parts, fontSize);
 }
 
@@ -220,7 +219,7 @@ export function wrapLabel(ctx: DrawContext, str: string, maxW: number, fontSize?
   if (!exceeds(whole.w, maxW)) return [whole];
   const lines: Label[] = [];
   let line: Word[] = [];
-  for (const atom of labelAtoms(ctx, whole, fontSize)) {
+  for (const atom of labelAtoms(whole)) {
     const next = [...line, ...atom];
     if (line.length && exceeds(wordsLabel(ctx, next, fontSize).w, maxW)) {
       lines.push(wordsLabel(ctx, line, fontSize));
@@ -233,6 +232,6 @@ export function wrapLabel(ctx: DrawContext, str: string, maxW: number, fontSize?
 
 /** Width of the widest atom: the narrowest a wrapped label can get. */
 export function minLabelWidth(ctx: DrawContext, str: string, fontSize?: number): number {
-  const atoms = labelAtoms(ctx, measureLabel(ctx, str, fontSize), fontSize);
+  const atoms = labelAtoms(measureLabel(ctx, str, fontSize));
   return Math.max(0, ...atoms.map((a) => wordsLabel(ctx, a, fontSize).w));
 }

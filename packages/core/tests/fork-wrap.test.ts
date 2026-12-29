@@ -56,6 +56,15 @@ describe("labels that wrap", () => {
     ]);
   });
 
+  it("measures a line once for each word that may go on it", () => {
+    const words = Array.from({ length: 100 }, (_, i) => `word${i}`);
+    let calls = 0;
+    const measure = (t: string, s: typeof style) => (calls++, fakeMeasure(t, s));
+    const { tree } = parse(`text: ${words.join(" ")}`);
+    layout(tree, { x: 0, y: 0 }, { measure, style, maxWidth: 1400 });
+    expect(calls).toBeLessThan(5 * words.length);
+  });
+
   it("does not part punctuation from the link or icon it follows", () => {
     const { ops } = draw("text: Something to read (see [the docs]).", 200);
     const [first, docs, close] = ops.filter((o): o is TextOp => o.kind === "text");
