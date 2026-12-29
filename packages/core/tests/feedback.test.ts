@@ -63,6 +63,12 @@ describe("alert", () => {
     expect(size.w).toBe(640 + 8); // the dialog and its shadow
   });
 
+  it.each(["", " (fill)"])("wraps to the inside of a dialog with a width:%s", (flag) => {
+    const { ops, size } = draw(`dialog: X (w=640)\n  ${LONG}${flag}`);
+    expect(size.w).toBe(640 + 8);
+    expect(rects(ops).find((r) => r.fill === colors.selected)!.w).toBeLessThanOrEqual(640 - 32);
+  });
+
   it("stays on one line without a width", () => {
     expect(draw(LONG).size.h).toBe(LINE_H + 20);
     expect(draw("alert: A (w=300)").size).toEqual({ w: 300, h: LINE_H + 20 });

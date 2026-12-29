@@ -1,12 +1,12 @@
 import type { Component } from "../types";
-import { drawLabel, isRich, measureLabel, wrapLabel } from "./label";
+import { drawLabel, exceeds, isRich, measureLabel, wrapLabel } from "./label";
 import { contentLines } from "./shared";
 
 export const text: Component = (ctx, node, x, y, slot) => {
   const str = contentLines(node).join("\n") || "Text";
   let w: number, h: number;
   const room = ctx.maxW === undefined ? undefined : slot?.w || ctx.maxW;
-  const tooWide = room !== undefined && ctx.measure(str).w > room;
+  const tooWide = room !== undefined && exceeds(ctx.measure(str).w, room);
   if (isRich(str) || tooWide) {
     // one label per line, so each line can mix icons, links and text
     const labels = str

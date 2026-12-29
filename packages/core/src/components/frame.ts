@@ -8,6 +8,8 @@ export interface Chrome {
   /** Extra room under the content. */
   bottom?: number;
   minW: number;
+  /** Its children wrap to minW even when it has no (w=) or slot. */
+  fixed?: boolean;
   minH?: number;
   /** Height when there are no children. */
   emptyH: number;
@@ -36,11 +38,10 @@ export function framed(
   const contentTop = chrome.top ? y + chrome.top + pad * 0.75 : y + pad;
   const minW = Math.max(node.opts.w || 0, (slot?.w || 0) - shadow, chrome.minW);
   // What the children may wrap to: the frame's own width when it has one,
-  // else what is left of the room the frame itself was given.
+  // else what is left of the room the frame itself was given, if any.
   const outerMaxW = ctx.maxW;
-  if (outerMaxW !== undefined) {
-    ctx.maxW = node.opts.w || slot?.w ? minW - 2 * pad : outerMaxW - 2 * pad - shadow;
-  }
+  if (node.opts.w || slot?.w || chrome.fixed) ctx.maxW = minW - 2 * pad;
+  else if (outerMaxW !== undefined) ctx.maxW = outerMaxW - 2 * pad - shadow;
   const height = (contentH: number) =>
     Math.max(
       node.opts.h || 0,

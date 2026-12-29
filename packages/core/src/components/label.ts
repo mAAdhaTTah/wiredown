@@ -182,15 +182,18 @@ export function labelAtoms(str: string): string[] {
   return out;
 }
 
+/** Whether a width is over the room, by more than the rounding of adding and removing padding. */
+export const exceeds = (w: number, room: number) => w > room + 0.001;
+
 /** The label broken into lines no wider than maxW, where its atoms allow. */
 export function wrapLabel(ctx: DrawContext, str: string, maxW: number, fontSize?: number): Label[] {
   const whole = measureLabel(ctx, str, fontSize);
-  if (whole.w <= maxW) return [whole];
+  if (!exceeds(whole.w, maxW)) return [whole];
   const lines: Label[] = [];
   let line = "";
   for (const atom of labelAtoms(str)) {
     const next = line ? `${line} ${atom}` : atom;
-    if (line && measureLabel(ctx, next, fontSize).w > maxW) {
+    if (line && exceeds(measureLabel(ctx, next, fontSize).w, maxW)) {
       lines.push(measureLabel(ctx, line, fontSize));
       line = atom;
     } else line = next;
