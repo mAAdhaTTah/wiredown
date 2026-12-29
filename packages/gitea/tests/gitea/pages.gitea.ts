@@ -83,16 +83,17 @@ async function fixtures(): Promise<Record<string, string | Uint8Array>> {
       };
       attack.elements.push({ ...image, id, fileId: id, x: i * 30, y: -100 });
     }
-    // Images that embed files from the repository.
+    // Images that embed files from the repository. Gitea draws these links too,
+    // from the flow's folder, so the paths are relative to it.
     const pictures = parseFlow(text);
-    for (const [i, path] of ["images/dot.png", "images/remote.svg"].entries()) {
+    for (const [i, path] of ["./images/dot.png", "./images/remote.svg"].entries()) {
       const id = `picture${i}`;
       pictures.embeds.set(id, { path });
       pictures.elements.push({ ...image, id, fileId: id, x: i * 30, y: -100 });
     }
     return {
-      "images/dot.png": PNG,
-      "images/remote.svg": REMOTE_SVG,
+      "flows/images/dot.png": PNG,
+      "flows/images/remote.svg": REMOTE_SVG,
       "flows/pictures.excalidraw.md": serializeFlow(pictures),
       "screens.md": await readFile(screens, "utf8"),
       "broken.md": BROKEN,
@@ -312,6 +313,7 @@ it("draws image files from the repository without leaving Gitea's origin", async
   );
   expect(await visit.page.locator(".wiredown-notice").textContent()).not.toContain("images/");
   expect(visit.errors).toEqual([]);
+  await visit.page.screenshot({ path: join(SHOTS, "pictures.png"), fullPage: true });
   await visit.page.close();
 });
 
