@@ -17,3 +17,7 @@ it.each(["Привет", "Łódź", "你好", "✓", "👩"])("does not cover %s
 it("does not cover another font family", () => {
   expect(isCovered([text("Hello"), text("Hello", 1)])).toBe(false);
 });
+
+it("does not cover an old drawing's font field", () => {
+  expect(isCovered([{ ...text("Hello"), font: "20px Virgil" }])).toBe(false);
+});

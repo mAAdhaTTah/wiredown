@@ -21,11 +21,13 @@ const COVERED = new RegExp(
  * (2), a local font. Excalidraw picks the files for any other text.
  */
 export function isCovered(elements: ExcalidrawElementJson[]): boolean {
-  return elements.every(
-    ({ type, fontFamily = 5, text = "", originalText = "" }) =>
-      type !== "text" ||
-      ((fontFamily === 5 || fontFamily === 2) && COVERED.test(`${text}${originalText}`)),
-  );
+  return elements.every((element) => {
+    const { type, fontFamily = 5, text = "", originalText = "" } = element;
+    if (type !== "text") return true;
+    // Old drawings name the family in `font`, which Excalidraw reads instead.
+    if ("font" in element) return false;
+    return (fontFamily === 5 || fontFamily === 2) && COVERED.test(`${text}${originalText}`);
+  });
 }
 
 /** The `@font-face` rule with the file inlined, given the renderer's folder. */
