@@ -7,6 +7,10 @@ it("ships a small browser bundle with external Obsidian and install files", () =
   const text = readFileSync(file, "utf8");
   for (const name of ["manifest.json", "styles.css"])
     expect(statSync(new URL(`../dist/${name}`, import.meta.url)).size).toBeGreaterThan(0);
+  // Obsidian and BRAT read the release's version from the built manifest.
+  const read = (path: string) =>
+    JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as { version: string };
+  expect(read("../dist/manifest.json").version).toBe(read("../package.json").version);
   expect(text).toContain('require("obsidian")');
   expect(text).not.toMatch(
     /happy-dom|@excalidraw\/utils|@resvg|lz-string|compressToBase64|decompressFromBase64|["']node:/,

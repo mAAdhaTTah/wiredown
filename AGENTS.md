@@ -12,6 +12,9 @@
   design and syntax proposal before changing product behavior. They are
   historical records: never modify anything in that directory.
 - Hard-wrap prose Markdown at about 80 columns.
+- A change to a released package (`core`, `excalidraw`, `cli`, `obsidian`)
+  needs a changeset: run `pnpm sampo add`, or skip its prompts with the
+  `-p`, `-b` and `-m` flags. See "Releasing" in CONTRIBUTING.md.
 - Prettier sorts imports; run `pnpm format` rather than ordering by hand.
   `packages/core` is exempt: it keeps the import order of the Sketchdown
   code it was forked from, so fixes can go upstream.

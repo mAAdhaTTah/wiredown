@@ -80,3 +80,24 @@ eval` calls a model and costs money: run it by hand, never in CI.
 
   The screen blocks in the README are copies of those in
   `docs/example/screens.md`; change both together.
+
+## Releasing
+
+Releases are managed with [Sampo](https://github.com/bruits/sampo). A change
+that affects `@wiredown/core`, `@wiredown/excalidraw`, `@wiredown/cli` or the
+Obsidian plugin needs a changeset:
+
+```sh
+pnpm sampo add
+```
+
+This writes a Markdown file to `.sampo/changesets/` naming the affected
+packages, the bump (patch, minor or major) and a description for the
+changelog. Commit it with the change. The four packages are always released
+together with the same version, so naming one is enough.
+
+When changesets reach `main`, a workflow opens (and keeps updating) a release
+pull request that bumps the versions and writes each package's
+`CHANGELOG.md`. Merging it publishes the npm packages through trusted
+publishing and creates a GitHub release with the Obsidian plugin's files.
+Maintainers: see [RELEASING.md](RELEASING.md).

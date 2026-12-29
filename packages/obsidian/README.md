@@ -6,14 +6,22 @@ without it Wiredown shows an error and the source, and draws the block once
 Excalidraw is enabled. There are no settings or commands. Variants resolve
 against block ids in the same note.
 
-## Manual private installation
+## Installation
 
-From the repository root, run `pnpm install` and `pnpm build`. Copy the
-contents of `packages/obsidian/dist/` into
-`<vault>/.obsidian/plugins/wiredown/` (main.js, manifest.json, styles.css).
-Reload Obsidian and enable Wiredown in Community plugins. Repeat after
-updates. No versions.json is required for manual installation; private BRAT
-installation remains unverified.
+The plugin is not in Obsidian's community directory. Download `main.js`,
+`manifest.json` and `styles.css` from the latest
+[GitHub release](https://github.com/mAAdhaTTah/wiredown/releases) into
+`<vault>/.obsidian/plugins/wiredown/`, then reload Obsidian and enable
+Wiredown in Community plugins. Repeat after updates. To check a file against
+the build that produced it, run
+`gh attestation verify main.js --repo mAAdhaTTah/wiredown`.
+
+To install from source instead, run `pnpm install` and `pnpm build` from the
+repository root and copy the contents of `packages/obsidian/dist/`. The
+build writes the version in `package.json` into `dist/manifest.json`; the
+`manifest.json` in this folder has none.
+
+Installing through BRAT from the releases is untested.
 
 The CLI writes this frontmatter to `screens.md`:
 

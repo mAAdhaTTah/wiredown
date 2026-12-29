@@ -1,9 +1,21 @@
 {
   "name": "@wiredown/cli",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "The wiredown CLI: check and render text wireframes to SVG or PNG, build user-flow drawings, and lint both in CI.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mAAdhaTTah/wiredown",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/mAAdhaTTah/wiredown/tree/main/packages/cli#readme",
+  "bugs": {
+    "url": "https://github.com/mAAdhaTTah/wiredown/issues"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "bin": {
     "wiredown": "./bin/wiredown.js"
   },
@@ -33,5 +45,8 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "lz-string": "^1.5.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
