@@ -65,7 +65,7 @@ describe("labels that wrap", () => {
     expect(calls).toBeLessThan(5 * words.length);
   });
 
-  it("does not part punctuation from the link or icon it follows", () => {
+  it("does not part punctuation from the link it follows", () => {
     const { ops } = draw("text: Something to read (see [the docs]).", 200);
     const [first, docs, close] = ops.filter((o): o is TextOp => o.kind === "text");
     expect([first, docs, close].map((t) => t.text)).toEqual([
