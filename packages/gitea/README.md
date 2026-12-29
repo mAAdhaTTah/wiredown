@@ -249,10 +249,11 @@ is drawn from that file, found as a screens file is and fetched from the
 repository as a data URL. Its kind is taken from its extension. A file that is
 not found, cannot be fetched or is larger than 5 MiB is listed under "Not
 drawn:", and the rest of the flow is still drawn. So is an embed of a Markdown
-file or a heading (`[[notes]]`, `[[notes#Intro]]`). Where several files match a
-bare name, the first one tried is drawn; the CLI reports an error. An image
-kept in Git LFS is not supported: Gitea serves its pointer file, which shows
-as a broken image.
+file or a heading (`[[notes]]`, `[[notes#Intro]]`). Where a path is not found
+from the root and several files elsewhere match it, the CLI reports an error;
+this script draws the first one it finds in the folders above the flow. An
+image kept in Git LFS is not supported: Gitea serves its pointer file, which
+shows as a broken image.
 
 ### Gitea end-to-end tests
 

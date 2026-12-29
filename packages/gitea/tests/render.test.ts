@@ -238,6 +238,8 @@ async function drawImages(
     const id = `image${i}`;
     flow.elements.push({ id, type: "image", fileId: id, status: "pending" });
     flow.embeds.set(id, embed);
+    // a stored copy, which the embed's own file replaces
+    flow.files[id] = { id, mimeType: "image/png", dataURL: "data:image/png;base64,AAAA" };
   }
   const fetch = serve({ [FLOW_URL]: serializeFlow(flow), ...files });
   const exportSvg = fakeExport();
