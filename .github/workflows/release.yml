@@ -28,7 +28,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Open the release PR or publish
-        uses: bruits/sampo/crates/sampo-github-action@cargo-sampo-github-action-v0.25.0
+        uses: bruits/sampo/crates/sampo-github-action@cargo-sampo-github-action-v0.25.1
         with:
           command: auto
           npm-args: --provenance
