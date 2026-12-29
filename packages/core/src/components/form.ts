@@ -1,6 +1,7 @@
 import type { Component, DrawContext, Slot, SpecNode } from "../types";
 import { box } from "./box";
 import { drawLabel, measureLabel } from "./label";
+import { within } from "./shared";
 
 /** Space between a field's label and its component. */
 const LABEL_GAP = 12;
@@ -69,10 +70,12 @@ export const field: Component = (ctx, node, x, y, slot) => {
   const labelW = ctx.labelWidths.get(node) ?? label.w;
   const offset = labelW + LABEL_GAP;
   const innerSlot = slot?.w ? { w: slot.w - offset } : undefined;
-  const size = ctx.size(inner, innerSlot);
+  const outer = slot?.w || ctx.maxW;
+  const room = outer && outer - offset;
+  const size = within(ctx, room, () => ctx.size(inner, innerSlot));
   const H = Math.max(size.h, label.label.h);
   drawFieldLabel(ctx, x, y + Math.min((H - label.label.h) / 2, LABEL_TOP), label);
-  ctx.draw(inner, x + offset, y + (H - size.h) / 2, innerSlot);
+  within(ctx, room, () => ctx.draw(inner, x + offset, y + (H - size.h) / 2, innerSlot));
   return { w: offset + size.w, h: H };
 };
 

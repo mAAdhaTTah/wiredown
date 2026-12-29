@@ -36,6 +36,17 @@ describe.each(Object.entries(LONG))("a long %s", (_, long) => {
     expect(draw(nest("window: T (w=500)", "dialog: D", long)).size.w).toBe(500);
   });
 
+  it.each(["tabs: *A | B", "tabs: *A | B (segmented)", "section: S", "box: (plain)"])(
+    "wraps in %s, on its own or in a frame with a width",
+    (container) => {
+      const wide = container.endsWith(")")
+        ? container.replace(")", ", w=500)")
+        : `${container} (w=500)`;
+      expect(draw(nest(wide, long)).size.w).toBe(500);
+      expect(draw(nest("dialog: T (w=500)", container, long)).size.w).toBe(508);
+    },
+  );
+
   it("leaves room for its (invalid) mark", () => {
     const invalid = long.replace(/^(\w+:?)(.*)$/m, "$1$2 (invalid)");
     expect(draw(nest("box: T (w=500)", invalid)).size.w).toBe(500);
@@ -62,5 +73,30 @@ describe("text that fits", () => {
   it("keeps every word when it wraps", () => {
     const words = texts(nest("box: (w=200)", LONG.text)).flatMap((t) => t.text.split(" "));
     expect(words).toEqual(WORDS.split(" "));
+  });
+
+  it.each(["segmented", "underline"])(
+    "makes (%s) tabs without a width fit their content",
+    (flag) => {
+      const { ops } = draw(
+        nest("window: T (w=2000)", `tabs: *A | B (${flag})`, `text: ${WORDS} (fill)`),
+      );
+      expect(ops.filter((o) => o.kind === "text").map((o) => o.text)).toContain(WORDS);
+    },
+  );
+});
+
+describe("beside something else", () => {
+  it("wraps a field's text beside its label", () => {
+    expect(draw(nest("form: F (w=400)", `field: Notes | text: ${WORDS}`)).size.w).toBe(400);
+  });
+
+  it("wraps each child of a row or columns to the whole room, not to a share of it", () => {
+    for (const side of ["row:", "columns:"]) {
+      const { ops } = draw(nest("box: T (w=500)", side, `${LONG.alert}\n${LONG.alert}`));
+      const alerts = ops.filter((o) => o.kind === "rect" && o.rounded);
+      expect(alerts).toHaveLength(2);
+      for (const a of alerts) if (a.kind === "rect") expect(a.w).toBeLessThanOrEqual(500 - 32);
+    }
   });
 });

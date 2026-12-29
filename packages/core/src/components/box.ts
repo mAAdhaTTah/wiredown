@@ -2,7 +2,7 @@ import { drawIcon } from "../icons";
 import type { Component, DrawContext, Size, Slot, SpecNode } from "../types";
 import { framed, titleBar } from "./frame";
 import { drawLabel, iconSizeFor, measureLabel } from "./label";
-import { stackSize } from "./shared";
+import { stackSize, within } from "./shared";
 
 export const box: Component = (ctx, node, x, y, slot) => {
   if (node.opts.plain) return plain(ctx, node, x, y, slot);
@@ -43,8 +43,10 @@ export const box: Component = (ctx, node, x, y, slot) => {
 function plain(ctx: DrawContext, node: SpecNode, x: number, y: number, slot?: Slot): Size {
   const { stack } = ctx.theme.gap;
   const label = node.text ? measureLabel(ctx, node.text) : null;
-  const natural = stackSize(ctx, node.children, stack);
-  const W = Math.max(node.opts.w || 0, slot?.w || 0, natural.w, label?.w ?? 0);
+  const own = Math.max(node.opts.w || 0, slot?.w || 0);
+  const room = own || ctx.maxW;
+  const natural = within(ctx, room, () => stackSize(ctx, node.children, stack));
+  const W = Math.max(own, natural.w, label?.w ?? 0);
   let h = 0;
   if (label) {
     drawLabel(ctx, x, y, label);
@@ -52,7 +54,7 @@ function plain(ctx: DrawContext, node: SpecNode, x: number, y: number, slot?: Sl
   }
   if (node.children.length) {
     if (label) h += stack;
-    h += ctx.stack(node.children, x, y + h, stack, W).h;
+    h += within(ctx, room, () => ctx.stack(node.children, x, y + h, stack, W)).h;
   }
   return { w: W, h: Math.max(node.opts.h || 0, slot?.h || 0, h) };
 }

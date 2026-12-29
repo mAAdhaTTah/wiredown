@@ -61,8 +61,9 @@ The root export is the whole public API.
   component that has one to its `Box`. Its `LayoutScreenOptions` are an
   optional `theme` (default `DEFAULT_THEME`) and an optional `maxWidth` to
   wrap grids, alerts and text to. Without `maxWidth` they still wrap to
-  their own width, or to the room in the nearest container that has one:
-  one with `w=`, or a `phone`.
+  their own width, or to the room in the nearest container that has one: a
+  frame, tabs or section with `w=`, or a `phone`. A row or columns does not
+  divide that room, so its children together can still be wider.
 - **Metrics** (`metrics`, `metrics-excalifont`): `fontMeasurer(font)`
   builds a text measurer from any `FontMetrics`, with a list of the
   characters its table lacks; `EXCALIFONT` holds Excalifont's advances and
