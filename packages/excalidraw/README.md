@@ -323,7 +323,7 @@ dependencies load on first render. They are optional peers that a consumer
 of this entry must install: `@excalidraw/utils`, `happy-dom`,
 `@resvg/resvg-js` and `woff2-encoder`; a function that needs a missing one
 throws, naming the package to install. The optional Node peers accept
-compatible caret ranges, except `@excalidraw/utils`, which stays at 0.1.8
+compatible caret ranges, except `@excalidraw/utils`, which stays at 0.1.10
 for the font metrics and export path.
 
 - **SVG** (`node`): `renderScreenSvg(tree, options?)` lays a parsed screen out with core's
@@ -432,10 +432,10 @@ glyph subsetting" and embeds the whole font: the SVG draws the same and is
 larger. The Node entry then logs once that this should be reported as an
 issue.
 
-The rule in every host is to subset where the host allows and embed the
-whole font otherwise: the Obsidian plugin and the Gitea renderer subset in
-the browser, except under a Content Security Policy without `'unsafe-eval'`
-(see the Gitea README).
+The Obsidian plugin subsets too, through the Excalidraw plugin. The Gitea
+renderer inlines the whole main Excalifont file for text it covers, as the
+page has fetched it anyway, and leaves other text to Excalidraw (see the
+Gitea README).
 
 The Node entry needs Node 22.12 or later. It is an ES module; CommonJS can
 `require()` it.

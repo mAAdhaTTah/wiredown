@@ -385,24 +385,6 @@ it("leaves a flow as it was with a notice when its raw file fails", async () => 
 // need 'unsafe-inline'.
 const STRICT_CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:";
-// Under it Excalidraw cannot subset its font: the worker fails, then the page
-// does, and the whole font is inlined. Only these errors are allowed, and the
-// page error only from the subsetting worker.
-function unexpectedUnderCsp(errors: string[]): string[] {
-  const eval_ =
-    "Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script";
-  return errors.filter(
-    (e) =>
-      !e.startsWith(
-        "console error: Failed to use workers for subsetting, falling back to the main thread.",
-      ) &&
-      !e.startsWith(`console error: Skipped glyph subsetting EvalError: ${eval_}`) &&
-      !(
-        e.startsWith(`pageerror: ${eval_}`) &&
-        /\/assets\/wiredown\/[^/]+\/chunks\/subset-worker\.chunk-[\w-]+\.js:\d+:\d+/.test(e)
-      ),
-  );
-}
 
 it("draws a flow under a strict CSP, with its fonts and styles", async () => {
   const context = await browser.newContext({ viewport: { width: 1500, height: 900 } });
@@ -427,14 +409,6 @@ it("draws a flow under a strict CSP, with its fonts and styles", async () => {
   expect(
     await visit.page.locator(".wiredown-svg").evaluate((svg) => getComputedStyle(svg).display),
   ).toBe("block");
-  expect(unexpectedUnderCsp(visit.errors)).toEqual([]);
-  console.log(`strict CSP: ${visit.errors.length} font subsetting errors allowed`);
-  // An unrelated eval under the same policy is not allowed.
-  const control = await open(context, "/");
-  await control.page.route(`${gitea.url}/unrelated-eval.js`, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: 'eval("1")' }),
-  );
-  await control.page.addScriptTag({ url: "/unrelated-eval.js" }).catch(() => {});
-  await expect.poll(() => unexpectedUnderCsp(control.errors).length).toBeGreaterThan(0);
+  expect(visit.errors).toEqual([]);
   await context.close();
 });
