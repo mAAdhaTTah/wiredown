@@ -433,9 +433,9 @@ larger. The Node entry then logs once that this should be reported as an
 issue.
 
 The Obsidian plugin subsets too, through the Excalidraw plugin. The Gitea
-renderer inlines the whole main Excalifont file for Latin text, as the page
-has fetched it anyway, and leaves other text to Excalidraw (see the Gitea
-README).
+renderer inlines the whole main Excalifont file for text it covers, as the
+page has fetched it anyway, and leaves other text to Excalidraw (see the
+Gitea README).
 
 The Node entry needs Node 22.12 or later. It is an ES module; CommonJS can
 `require()` it.

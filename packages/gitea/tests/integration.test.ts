@@ -66,6 +66,8 @@ it("renders a block through the built renderer and Excalidraw", async () => {
     "@font-face { font-family: Excalifont; src: url(data:font/woff2;base64,",
   );
   expect(fonts).toEqual([readFileSync(join(assets, FILE))]);
+  // Only ours: with skipInliningFonts Excalidraw loads no font to subset.
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(document.querySelector("details.wiredown-source > pre")).toBe(element);
   expect(
     fetch.mock.calls.every(([url]) =>

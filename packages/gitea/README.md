@@ -110,11 +110,12 @@ reported under "Not drawn:" as drawn in a fallback font, so no request is
 made for a family that is not there. The renderer does not check that a
 listed folder exists.
 
-Excalidraw draws Chinese, Japanese and Korean characters in Xiaolai, whatever
-the text's family. It is not shipped, as it is 13 MB, so such text is drawn
-in a font of the reader's system, and the browser console shows a 404 from
-Gitea for each Xiaolai file it asked for. To draw it in Xiaolai, copy
-`Xiaolai/` into `fonts/` as above; it does not go in `data-fonts`.
+In Excalifont text, Excalidraw draws Chinese, Japanese and Korean characters
+in Xiaolai. It is not shipped, as it is 13 MB, so they are drawn in a font of
+the reader's system, and the browser console shows a 404 from Gitea for each
+Xiaolai file asked for. To draw them in Xiaolai, copy `Xiaolai/` into
+`fonts/` as above; it does not go in `data-fonts`. In other families they are
+always drawn in a system font.
 
 ### Content Security Policy
 
@@ -131,14 +132,15 @@ default-src 'self'; script-src 'self' 'unsafe-inline';
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:
 ```
 
-It needs no `'unsafe-eval'` for Latin text in Excalifont: the renderer
-inlines the whole main Excalifont file, which the browser has fetched anyway,
-instead of having Excalidraw subset it. Excalidraw still inlines the fonts of
-a screen or flow with any other character (such as Cyrillic, Greek or `✓`) or
-another font family. Under this policy it cannot subset them (its subsetting
-code compiles with `new Function`): it logs console errors, in its worker and
-then on the page, and inlines whole font files instead, so drawings look the
-same and are larger. `pnpm test:gitea` checks a flow of Latin text under this
+It needs no `'unsafe-eval'` for text the main Excalifont file covers, which
+is English and most Western European text: the renderer inlines that whole
+file, which the browser has fetched anyway, instead of having Excalidraw
+subset it. Excalidraw still inlines the fonts of a screen or flow with any
+other character (such as `Ł`, Cyrillic, Greek or `✓`) or another font family.
+Under this policy it cannot subset them (its subsetting code compiles with
+`new Function`): it logs console errors, in its worker and then on the page,
+and inlines whole font files instead, so drawings look the same and are
+larger. `pnpm test:gitea` checks a flow the main file covers under this
 policy on a real Gitea.
 
 ## What it assumes about the page
@@ -206,7 +208,7 @@ by local fixtures; they still need checking against a live Gitea instance.
 - Only Excalifont is shipped (see "Other fonts"). Text in another family
   is drawn in Excalifont with a fallback diagnostic under "Not drawn:".
   Helvetica uses the browser's local font, as in Excalidraw. Chinese,
-  Japanese and Korean text is drawn in a system font.
+  Japanese and Korean characters are drawn in a system font.
 - Ids and variants resolve among the blocks of one Markdown document: a
   file, a comment or a comment's preview. A variant in one comment cannot
   extend a screen in another.
