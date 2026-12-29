@@ -75,8 +75,8 @@ export interface LayoutEnv {
   style: TextStyle;
   theme?: Theme;
   /**
-   * Fallback width that grids, alerts and text wrap to when they have no
-   * width of their own.
+   * Fallback width that grids, alerts and text wrap to when neither they
+   * nor a container around them has a width.
    */
   maxWidth?: number;
 }
@@ -216,9 +216,12 @@ export function layout(
       // light-coloured controls on a dark panel keep the normal ink
       else if (ink === colors.onDark && LIGHT_SURFACES.has(node.type)) ctx.ink = null;
       // an (invalid) component leaves room in its slot for the mark after it
-      const own =
-        node.opts.invalid && slot?.w ? { ...slot, w: slot.w - MARK_GAP - markSize(ctx) } : slot;
+      const mark = node.opts.invalid ? MARK_GAP + markSize(ctx) : 0;
+      const own = mark && slot?.w ? { ...slot, w: slot.w - mark } : slot;
+      const maxW = ctx.maxW;
+      if (maxW !== undefined) ctx.maxW = maxW - mark;
       let r = COMPONENTS[node.type](ctx, node, x, y, own);
+      ctx.maxW = maxW;
       if (node.opts.invalid) r = markInvalid(ctx, x, y, r);
       // (focus): an outline around the component, outside its box, so the layout doesn't move
       if (node.opts.focus) {

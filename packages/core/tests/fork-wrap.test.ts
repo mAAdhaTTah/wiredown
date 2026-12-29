@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { labelAtoms } from "../src/components/label";
 import { layout } from "../src/layout";
 import { parse } from "../src/parse";
-import { FONT_SIZE } from "../src/theme";
+import { DEFAULT_THEME, FONT_SIZE } from "../src/theme";
 import type { LineOp, TextOp } from "../src/types";
 import { CHAR_W, LINE_H, fakeMeasure } from "./helpers/fakeMeasure";
 
@@ -18,18 +17,63 @@ const TABLE = [
   "[x] | 2c3c4c | 33% 41·3.59  75% 22·3.55 | -Stale- [re-run now]",
 ].join("\n");
 
-describe("label atoms", () => {
-  it("breaks between words and keeps each word's markup", () => {
-    expect(labelAtoms("{warning} Two words [re-run now] -grey text- end")).toEqual([
-      "{warning}",
-      "Two",
-      "words",
-      "[re-run]",
-      "[now]",
-      "-grey-",
-      "-text-",
-      "end",
+describe("labels that wrap", () => {
+  const { link, disabled } = DEFAULT_THEME.colors;
+  /** The lines of a wrapped text, each as its texts and their colours. */
+  const lines = (source: string, maxWidth: number) => {
+    const byY = new Map<number, [string, string?][]>();
+    for (const t of texts(source, maxWidth)) {
+      byY.set(t.y, [...(byY.get(t.y) ?? []), t.color ? [t.text, t.color] : [t.text]]);
+    }
+    return [...byY.values()];
+  };
+
+  it("breaks between words, which keep their part's style", () => {
+    const source = "text: {warning} Two words [re-run now] -grey text- end";
+    expect(lines(source, 1)).toEqual(
+      [
+        ["Two"],
+        ["words"],
+        ["re-run", link],
+        ["now", link],
+        ["grey", disabled],
+        ["text", disabled],
+        ["end"],
+      ].map((line) => [line]),
+    );
+  });
+
+  it("keeps a link whole on a line, whatever its words are", () => {
+    for (const words of ["Turn on notifications", "Switch off x now"]) {
+      expect(lines(`text: Something is disabled. [${words}]`, 200)).toEqual([
+        [["Something is disabled."]],
+        [[words, link]],
+      ]);
+    }
+    expect(lines("text: [Turn on notifications]", 70)).toEqual([
+      [["Turn on", link]],
+      [["notifications", link]],
     ]);
+  });
+
+  it("measures a line once for each word that may go on it", () => {
+    const words = Array.from({ length: 100 }, (_, i) => `word${i}`);
+    let calls = 0;
+    const measure = (t: string, s: typeof style) => (calls++, fakeMeasure(t, s));
+    const { tree } = parse(`text: ${words.join(" ")}`);
+    layout(tree, { x: 0, y: 0 }, { measure, style, maxWidth: 1400 });
+    expect(calls).toBeLessThan(5 * words.length);
+  });
+
+  it("does not part punctuation from the link it follows", () => {
+    const { ops } = draw("text: Something to read (see [the docs]).", 200);
+    const [first, docs, close] = ops.filter((o): o is TextOp => o.kind === "text");
+    expect([first, docs, close].map((t) => t.text)).toEqual([
+      "Something to read (see",
+      "the docs",
+      ").",
+    ]);
+    expect(close.x).toBe(docs.x + docs.w);
   });
 });
 

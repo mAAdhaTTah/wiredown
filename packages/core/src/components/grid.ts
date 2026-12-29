@@ -1,5 +1,5 @@
 import type { Component, DrawContext, Size, SpecNode } from "../types";
-import { drawLabel, measureLabel, minLabelWidth, wrapLabel } from "./label";
+import { drawLabel, exceeds, measureLabel, minLabelWidth, wrapLabel } from "./label";
 import type { Label } from "./label";
 import { BOX, checkMark, contentLines, parseCheck } from "./shared";
 
@@ -139,7 +139,7 @@ export const grid: Component = (ctx, node, x, y, slot) => {
   const target = Math.max(0, node.opts.w || 0, slot?.w || 0);
   // too wide for the room there is: columns narrow and their cells wrap
   const limit = target || ctx.maxW;
-  const wraps = limit !== undefined && natural > limit;
+  const wraps = limit !== undefined && exceeds(natural, limit);
   if (wraps) {
     // no column goes below what its longest word (or its checkbox) needs
     const minW = new Array<number>(ncols).fill(0);

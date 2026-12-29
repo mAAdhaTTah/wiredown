@@ -6,7 +6,7 @@ import { contentLines } from "./shared";
 export const alert: Component = (ctx, node, x, y, slot) => {
   const PAD_X = 12,
     PAD_Y = 10;
-  // wraps to its own width, as a paragraph does, else to the host's (ctx.maxW)
+  // wraps to its own width, as a paragraph does, else to the room it is in (ctx.maxW)
   const room = Math.max(node.opts.w || 0, slot?.w || 0) || ctx.maxW;
   const labels = (contentLines(node).length ? contentLines(node) : ["Alert"]).flatMap((l) =>
     room === undefined ? [measureLabel(ctx, l)] : wrapLabel(ctx, l, room - 2 * PAD_X),

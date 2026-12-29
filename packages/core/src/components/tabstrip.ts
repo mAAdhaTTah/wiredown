@@ -1,5 +1,6 @@
 import type { DrawContext, Size, Slot, SpecNode } from "../types";
 import { drawLabel, measureLabel } from "./label";
+import { stackSize, within } from "./shared";
 
 const PAD_X = 16,
   PAD_Y = 8;
@@ -77,6 +78,10 @@ export function tabStrip(
   });
 
   if (!node.children.length) return { w: W, h };
-  const content = ctx.stack(node.children, x, y + h + gap.stack, gap.stack, W);
+  const content = within(ctx, target ? W : ctx.maxW, () => {
+    // (fill) children are as wide as the widest of the strip and the children
+    const inner = Math.max(W, target ? 0 : stackSize(ctx, node.children, gap.stack).w);
+    return ctx.stack(node.children, x, y + h + gap.stack, gap.stack, inner);
+  });
   return { w: Math.max(W, content.w), h: h + gap.stack + content.h };
 }

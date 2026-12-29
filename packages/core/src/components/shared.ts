@@ -103,3 +103,12 @@ export function trailingButton(
   const s = iconSizeFor(ctx);
   drawIcon(ctx, icon, right - h + (h - s) / 2, y + (h - s) / 2, s);
 }
+
+/** Runs `draw` with `maxW` as the width that children without one of their own wrap to. */
+export function within<T>(ctx: DrawContext, maxW: number | undefined, draw: () => T): T {
+  const outer = ctx.maxW;
+  ctx.maxW = maxW;
+  const result = draw();
+  ctx.maxW = outer;
+  return result;
+}

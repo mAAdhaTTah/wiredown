@@ -1,5 +1,5 @@
 import type { Component } from "../types";
-import { contentLines, needsWidthFirst, splitItems, stackSize, starred } from "./shared";
+import { contentLines, needsWidthFirst, splitItems, stackSize, starred, within } from "./shared";
 import { tabStrip } from "./tabstrip";
 
 export const tabs: Component = (ctx, node, x, y, slot) => {
@@ -23,16 +23,17 @@ export const tabs: Component = (ctx, node, x, y, slot) => {
   const top = y + tabH + lift;
   const hasKids = node.children.length > 0;
   const minW = Math.max(node.opts.w || (hasKids ? 0 : 360), slot?.w || 0, cx - x + 40);
-  let content;
-  let W: number;
-  if (needsWidthFirst(node, slot)) {
-    // (fill) children stretch to the panel's inner width, so find it first
-    W = Math.max(minW, stackSize(ctx, node.children, stack).w + 2 * pad);
-    content = ctx.stack(node.children, x + pad, top + pad, stack, W - 2 * pad);
-  } else {
-    content = ctx.stack(node.children, x + pad, top + pad, stack);
-    W = Math.max(minW, content.w + 2 * pad);
-  }
+  const own = node.opts.w || slot?.w;
+  const room = own ? minW - 2 * pad : ctx.maxW && ctx.maxW - 2 * pad;
+  const { content, W } = within(ctx, room, () => {
+    if (needsWidthFirst(node, slot)) {
+      // (fill) children stretch to the panel's inner width, so find it first
+      const W = Math.max(minW, stackSize(ctx, node.children, stack).w + 2 * pad);
+      return { W, content: ctx.stack(node.children, x + pad, top + pad, stack, W - 2 * pad) };
+    }
+    const content = ctx.stack(node.children, x + pad, top + pad, stack);
+    return { W: Math.max(minW, content.w + 2 * pad), content };
+  });
   const minH = Math.max(node.opts.h || 0, (slot?.h || 0) - tabH - lift);
   const panelH = hasKids ? Math.max(minH, content.h + 2 * pad) : minH || 160;
   const bottom = top + panelH;

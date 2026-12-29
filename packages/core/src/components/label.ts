@@ -75,7 +75,6 @@ export function measureLabel(ctx: DrawContext, str: string, fontSize?: number): 
       iconOnly: false,
     };
   }
-  const s = iconSizeFor(ctx, fontSize);
   const parts: Part[] = [];
   let space = false; // whitespace before the next part
   const pushText = (raw: string) => {
@@ -95,6 +94,12 @@ export function measureLabel(ctx: DrawContext, str: string, fontSize?: number): 
     last = t.index + t.length;
   }
   pushText(str.slice(last));
+  return labelOf(ctx, parts, fontSize);
+}
+
+/** The label that these parts make up. */
+function labelOf(ctx: DrawContext, parts: Part[], fontSize?: number): Label {
+  const s = iconSizeFor(ctx, fontSize);
   const lineH = ctx.measure(" ", fontSize).h;
   const w = parts.reduce(
     (sum, p, i) => sum + gapBefore(parts, i, s, ctx, fontSize) + (p.kind === "icon" ? s : p.m.w),
@@ -161,45 +166,72 @@ export function drawLabel(
   });
 }
 
+/** Whether a width is over the room, by more than the rounding of adding and removing padding. */
+export const exceeds = (w: number, room: number) => w > room + 0.001;
+
+/** A word of a label's text, or an icon (without text), and the part of the label it is from. */
+interface Word {
+  from: Part;
+  text: string;
+  space: boolean;
+}
+
 /**
- * The pieces a label may break between when it wraps: words, icons, and
- * each word of a [link] or -grey- run, still in its markup.
+ * The pieces a label may break between when it wraps: words and icons.
+ * What has no space before it, as the full stop in "[Undo].", stays with
+ * the word it follows.
  */
-export function labelAtoms(str: string): string[] {
-  const out: string[] = [];
-  const words = (text: string, open = "", close = "") => {
-    for (const w of text.split(/\s+/).filter(Boolean)) out.push(open + w + close);
-  };
-  let last = 0;
-  for (const t of tokens(str)) {
-    words(str.slice(last, t.index));
-    if (t.part.kind === "icon") out.push(`{${t.part.name}}`);
-    else if (t.part.tone === "link") words(t.part.text, "[", "]");
-    else words(t.part.text, "-", "-");
-    last = t.index + t.length;
-  }
-  words(str.slice(last));
+function labelAtoms(label: Label): Word[][] {
+  const out: Word[][] = [];
+  label.parts.forEach((from, i) => {
+    if (from.kind === "icon") {
+      out.push([{ from, text: "", space: from.space }]);
+      return;
+    }
+    const words = from.text.split(/\s+/).filter(Boolean);
+    words.forEach((text, k) => {
+      const word = { from, text, space: k > 0 || from.space };
+      const joined = !word.space && i > 0 && label.parts[i - 1].kind === "text";
+      if (joined) out[out.length - 1].push(word);
+      else out.push([word]);
+    });
+  });
   return out;
+}
+
+/** Words side by side as a label, with those from the same part in one text again. */
+function wordsLabel(ctx: DrawContext, words: Word[], fontSize?: number): Label {
+  const runs: Word[] = [];
+  for (const word of words) {
+    const last = runs[runs.length - 1];
+    if (last?.from === word.from) last.text += ` ${word.text}`;
+    else runs.push({ ...word });
+  }
+  const parts = runs.map(({ from, text, space }): Part =>
+    from.kind === "icon" ? from : { ...from, text, m: ctx.measure(text, fontSize), space },
+  );
+  return labelOf(ctx, parts, fontSize);
 }
 
 /** The label broken into lines no wider than maxW, where its atoms allow. */
 export function wrapLabel(ctx: DrawContext, str: string, maxW: number, fontSize?: number): Label[] {
   const whole = measureLabel(ctx, str, fontSize);
-  if (whole.w <= maxW) return [whole];
+  if (!exceeds(whole.w, maxW)) return [whole];
   const lines: Label[] = [];
-  let line = "";
-  for (const atom of labelAtoms(str)) {
-    const next = line ? `${line} ${atom}` : atom;
-    if (line && measureLabel(ctx, next, fontSize).w > maxW) {
-      lines.push(measureLabel(ctx, line, fontSize));
+  let line: Word[] = [];
+  for (const atom of labelAtoms(whole)) {
+    const next = [...line, ...atom];
+    if (line.length && exceeds(wordsLabel(ctx, next, fontSize).w, maxW)) {
+      lines.push(wordsLabel(ctx, line, fontSize));
       line = atom;
     } else line = next;
   }
-  if (line) lines.push(measureLabel(ctx, line, fontSize));
+  if (line.length) lines.push(wordsLabel(ctx, line, fontSize));
   return lines.length ? lines : [whole];
 }
 
 /** Width of the widest atom: the narrowest a wrapped label can get. */
 export function minLabelWidth(ctx: DrawContext, str: string, fontSize?: number): number {
-  return Math.max(0, ...labelAtoms(str).map((a) => measureLabel(ctx, a, fontSize).w));
+  const atoms = labelAtoms(measureLabel(ctx, str, fontSize));
+  return Math.max(0, ...atoms.map((a) => wordsLabel(ctx, a, fontSize).w));
 }

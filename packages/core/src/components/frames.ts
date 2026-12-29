@@ -115,6 +115,7 @@ export const phone: Component = (ctx, node, x, y, slot) => {
     top: status + appBar,
     bottom: HOME_BAR,
     minW: Math.max(node.opts.w ? 0 : PHONE_W, ctx.measure(title).w + 48),
+    fixed: true,
     minH: node.opts.h ? 0 : PHONE_H,
     emptyH: 0,
     fill: colors.paper,
